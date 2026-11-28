@@ -99,7 +99,7 @@ import {
   daysBetween,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.28-3';
+export const APP_VERSION = '2026.11.28-4';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 

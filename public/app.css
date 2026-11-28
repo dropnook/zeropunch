@@ -93,7 +93,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* manipulation: no double-tap zoom anywhere (quick taps on buttons and charts zoomed the app);
+   pinch zoom stays for whoever needs it. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 /* Text size (settings, «A A A»; kept on the device): every font size is in rem, so this scales all
    text; animations, charts and the tab bar keep their own size. The middle size is the default. */
 html { font-size: 110%; }
@@ -958,6 +960,8 @@ dialog h2 { margin-top: 0; }
 /* The nerd view's heatmaps (charts.js matrix): presence in the highlight colour, the day's balance
    green or red, each in five steps; the value written in. */
 .chart.matrix { width: 100%; height: auto; display: block; }
+/* Tapping through the charts must not select their numbers or open the long-press callout. */
+.chart, .heat-info { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .mx { cursor: pointer; }
 .mx:focus { outline: none; }
 .mx:focus-visible .mx-c, .mx.picked .mx-c { stroke: var(--fg); stroke-width: 0.8; }

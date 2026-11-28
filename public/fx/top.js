@@ -1,8 +1,13 @@
-// «Inception», our own: a steel top spins, the dream city folds, it wobbles (impact), cut to black.
+// «Inception», our own: a steel top spins (left, its line large on the right), the city folds, it
+// wobbles (impact), cut to black.
 import { s, g, text, uid } from '../js/punchfx.js';
 
-/** English in every language. */
-export const LINES = { in: 'Idea planted: work time.', out: 'Wake up. Your shift is over.' };
+/** English in every language; short lines. */
+export const LINES = { in: ['Idea', 'planted:', 'work time.'], out: ['Wake up.', 'Your shift', 'is over.'] };
+/** Width in em, regular system-ui (a bit over SF, Roboto, Segoe). */
+const em = (l) => [...l].reduce((a, c) => a + ('mwMW'.includes(c) ? 0.95 : "ijl.,:' ".includes(c) ? 0.29 : 'frt'.includes(c) ? 0.37 : /[a-z]/.test(c) ? 0.57 : 0.74), 0);
+/** One size: the widest line fits x 51–155 (3 lines fit 66 high). */
+const SIZE = Math.floor(1040 / Math.max(...LINES.in.concat(LINES.out).map(em))) / 10;
 
 /** Dome, shoulder, cone to the point at 80/59; its shaded underside. */
 const BODY = 'M78.6 38.6C73.5 38.9 69.5 41.2 69.5 44.2C69.5 46 71 47.2 73.2 48.4L79.3 58.2Q80 59.4 80.7 58.2L86.8 48.4C89 47.2 90.5 46 90.5 44.2C90.5 41.2 86.5 38.9 81.4 38.6Z';
@@ -48,12 +53,12 @@ export default (_t, o = {}) => {
       s(
         'g',
         { fill: '#4b6b6d', 'fill-opacity': 0.3 },
-        city(48, 112, 3),
-        g('pfx-tl1', city(20, 50, 5), g('pfx-tl2', city(-60, 20, 7))),
-        g('pfx-tr1', city(110, 140, 9), g('pfx-tr2', city(140, 220, 13))),
+        city(70, 90, 3),
+        g('pfx-tl1', city(62, 70, 5), g('pfx-tl2', city(-60, 62, 7))),
+        g('pfx-tr1', city(90, 98, 9), g('pfx-tr2', city(98, 220, 13))),
         g('pfx-tsky', city(-60, 220, 17, -1, -1)),
       ),
-      // reflection and shadow (the top squashed flat, so it swings) scale about the tip (.pfx-top g)
+      // reflection, shadow (the top squashed flat) scale about the tip (.pfx-top g)
       wide(50, 16, u(wood)),
       line('M-40 53.4Q40 52.5 200 54M-40 56.8Q60 58 200 56.4M-40 61.6Q50 60.5 200 62.3', '#000', 0.3, 0.35),
       s('ellipse', { cx: 76, cy: 58, rx: 58, ry: 9, fill: u(lamp) }),
@@ -79,8 +84,9 @@ export default (_t, o = {}) => {
       ),
       // dark corners; the cut to black
       wide(-80, 240, u(vig)),
-      s('rect', { class: 'pfx-a pfx-tcut', x: -160, y: -80, width: 480, height: 240, fill: '#030405' }),
+      wide(-80, 240, '#030405', { class: 'pfx-a pfx-tcut' }),
     ),
-    g('pfx-tl', text(80, 76, o.out ? LINES.out : LINES.in, '#e6ece6', 8.6, { 'font-weight': 300, 'letter-spacing': 0.2 })),
+    // the block centred on y 40 (cap ~0.72 em, no descender on the last line)
+    g('pfx-tl', (o.out ? LINES.out : LINES.in).map((l, i) => text(51, +(40 + (1.2 * i - 0.84) * SIZE).toFixed(1), l, '#e6ece6', SIZE, { 'font-weight': 400, 'text-anchor': 'start' }))),
   ];
 };

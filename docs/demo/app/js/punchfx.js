@@ -37,14 +37,13 @@ const FX = {
   hal: { d: 2800, hit: 0.22, buzz: [14], shake: false },
   // film homages (may run up to 3 s: some show a line to read)
   hud: { d: 2400, hit: 0.34, buzz: [10, 50, 10], shake: false },
-  gears: { d: 2600, hit: 0.2, buzz: [18, 50, 8], shake: false },
   top: { d: 2800, hit: 0.27, buzz: [14], shake: false },
   rain: { d: 1800, hit: 0.48, buzz: [12], shake: false },
-  ripple: { d: 1600, hit: 0.3, buzz: [24, 380, 30] },
-  fuse: { d: 2600, hit: 0.24, buzz: [8, 40, 18], shake: false },
+  ripple: { d: 2800, hit: 0.17, buzz: [24, 380, 30] },
+  fuse: { d: 2800, hit: 0.6, buzz: [10, 40, 24] },
   station: { d: 2600, hit: 0.3, buzz: [12], shake: false },
   grid: { d: 1600, hit: 0.6, buzz: [12], shake: false },
-  answer: { d: 2800, hit: 0.4, buzz: [6, 50, 6, 50, 16], shake: false },
+  answer: { d: 3000, hit: 0.32, buzz: [6, 50, 6, 50, 16], shake: false },
 };
 
 export const NAMES = Object.freeze(Object.keys(FX));

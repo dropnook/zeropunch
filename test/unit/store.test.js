@@ -575,7 +575,6 @@ describe('outbox and local writes (B7)', () => {
       'button',
       'hal',
       'hud',
-      'gears',
       'top',
       'rain',
       'ripple',
@@ -658,7 +657,7 @@ describe('outbox and local writes (B7)', () => {
   });
 
   it('groups: film homages and standard split the animations; random within a group stays in it, never twice in a row', () => {
-    expect([...FX_GROUPS.film]).toEqual(['tower', 'hal', 'hud', 'gears', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
+    expect([...FX_GROUPS.film]).toEqual(['tower', 'hal', 'hud', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
     // every animation in exactly one group, each group in the list's order
     expect([...FX_GROUPS.film, ...FX_GROUPS.std].sort()).toEqual([...FX_NAMES].sort());
     expect([...FX_GROUPS.std]).toEqual(FX_NAMES.filter((n) => !FX_FILM.has(n)));

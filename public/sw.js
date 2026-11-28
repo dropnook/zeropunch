@@ -1,7 +1,7 @@
 // Zeropunch service worker: app shell from the cache, never the API.
 // Ship a new version = bump CACHE_VERSION.
 
-const CACHE_VERSION = 'zp-v2026.11.28-2';
+const CACHE_VERSION = 'zp-v2026.11.28-3';
 const SHELL = [
   '/',
   '/app.css',
@@ -46,8 +46,6 @@ const SHELL = [
   '/fx/flip.js',
   '/fx/fuse.css',
   '/fx/fuse.js',
-  '/fx/gears.css',
-  '/fx/gears.js',
   '/fx/grid.css',
   '/fx/grid.js',
   '/fx/hal.css',

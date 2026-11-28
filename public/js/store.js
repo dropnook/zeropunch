@@ -95,7 +95,6 @@ export const FX_NAMES = /** @type {const} */ ([
   'button',
   'hal',
   'hud',
-  'gears',
   'top',
   'rain',
   'ripple',
@@ -110,7 +109,7 @@ export const FX_NAMES = /** @type {const} */ ([
  * The one source for the picker's sections, the group choices and punchfx.js (film scenes may run longer).
  * @type {ReadonlySet<string>}
  */
-export const FX_FILM = new Set(['tower', 'hal', 'hud', 'gears', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
+export const FX_FILM = new Set(['tower', 'hal', 'hud', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
 
 /** Both groups in the picker's order: film homages, then the standard ones (each in FX_NAMES order). */
 export const FX_GROUPS = /** @type {const} */ ({

@@ -1,6 +1,5 @@
-/* Clock tower: the cloud swells, lightning runs into the dial (43 %), the sky flashes, the minute hand
-   jumps and the inventor leaps. The current runs down the cable and brands the time on the card at
-   --pfx-hit (50 %). The still keeps it lit. */
+/* Clock tower: lightning hits the rod on the roof (43 %), the sky flashes, the tip glows, the dial
+   jolts; the current runs down to brand the card at --pfx-hit (50 %). The still keeps it lit. */
 .pfx-tower { --pfx-at: 0.8; }
 .pfx-tower .pfx-slip { animation-name: pfx-tw-slip; }
 .pfx-tower .pfx-print { --lag: var(--pfx-hit); animation-name: pfx-pop-in; animation-duration: 240ms; }
@@ -8,11 +7,11 @@
 .pfx-tower .pfx-dial { animation-name: pfx-tw-dial; }
 .pfx-tower .pfx-hh { animation-name: none; transform: rotate(var(--a)); transform-origin: 50% 100%; }
 .pfx-tower .pfx-mh { animation-name: pfx-tw-minute; transform-origin: 50% 100%; }
-.pfx-tower .pfx-man { animation-name: pfx-tw-man; }
+.pfx-tower .pfx-burst { animation-name: pfx-tw-burst; }
 .pfx-tower .pfx-glow { --lag: calc(var(--pfx-hit) - 80ms); animation-name: pfx-ring; animation-duration: 420ms; }
 .pfx-tower .pfx-flash { animation-name: pfx-tw-flash; }
-.pfx-tower .pfx-bolt { stroke-dasharray: 1; animation-name: pfx-tw-bolt; }
-.pfx-tower .pfx-arc { stroke-dasharray: 1; animation-name: pfx-tw-arc; }
+.pfx-tower .pfx-bolt { stroke-dasharray: 1 2; animation-name: pfx-tw-bolt; }
+.pfx-tower .pfx-arc { stroke-dasharray: 1 2; animation-name: pfx-tw-arc; }
 @keyframes pfx-tw-slip {
   0% { opacity: 0; transform: translateX(40px); animation-timing-function: ease-out; }
   22%, 100% { opacity: 1; transform: none; }
@@ -35,18 +34,19 @@
   45% { transform: rotate(calc(var(--a) + 4deg)); }
   51%, 100% { transform: rotate(var(--a)); }
 }
-@keyframes pfx-tw-man {
-  0%, 42% { transform: none; animation-timing-function: ease-out; }
-  47% { transform: translateY(-5px); animation-timing-function: ease-in; }
-  53% { transform: none; animation-timing-function: ease-out; }
-  57% { transform: translateY(-2px); animation-timing-function: ease-in; }
-  62%, 100% { transform: none; }
+@keyframes pfx-tw-burst {
+  0%, 42% { opacity: 0; transform: scale(0.2); }
+  44% { opacity: 1; transform: scale(1.35); animation-timing-function: ease-out; }
+  48% { opacity: 0.6; transform: scale(0.9); }
+  52% { opacity: 1; transform: scale(1.1); }
+  60%, 82% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: scale(0.6); }
 }
 @keyframes pfx-tw-flash {
   0%, 40% { opacity: 0; }
-  43% { opacity: 0.8; }
+  43% { opacity: 0.9; }
   45% { opacity: 0.1; }
-  47% { opacity: 0.45; }
+  47% { opacity: 0.55; }
   52%, 100% { opacity: 0; }
 }
 @keyframes pfx-tw-bolt {

@@ -1,7 +1,6 @@
-// Clock tower (Turmuhr): a storm cloud drifts over a gabled portico with a big dial that shows the
-// time of the punch; a wild-haired inventor in a white coat waits beside it, arms up. Lightning
-// strikes the dial, the minute hand jumps, the current runs down a cable to the street and brands
-// the real time on the time card.
+// Clock tower (Turmuhr): storm clouds over a gabled portico whose dial shows the punch time. Lightning
+// strikes the rod on its roof in a flash, the dial jolts, the current runs down the rod and the cable
+// and brands the real time on the time card.
 import { s, g, path, text, vars, bits, C } from '../js/punchfx.js';
 
 const CX = 64;
@@ -9,7 +8,9 @@ const CY = 36;
 const R = 12.5;
 const STONE = '#e6dcc6';
 const BOLT = '#ffc93c';
-const CABLE = 'M76 40 Q92 58 106 60';
+const HOT = '#fff3b8';
+const CABLE = 'M90 41 L99 50 Q106 52 106 60';
+const RAYS = 'M92.9 12.2l2.2 -3.9M96 17.4l3 0M93.1 22.6l2.3 3.8M87.1 22.8l-1.5 2.6M84 17.6l-4.5 0.1M86.9 12.4l-1.5 -2.5';
 
 /** Hand angles in degrees for HH:MM (10:10 without a time). @param {string} time */
 export function hands(time) {
@@ -23,6 +24,8 @@ export function hands(time) {
 const line = (d, stroke, w, a = {}) => path(d, { stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...a });
 /** A stone block. @param {number} x @param {number} y @param {number} width @param {number} height @param {string} [stroke] */
 const block = (x, y, width, height, stroke = C.edge) => s('rect', { x, y, width, height, fill: STONE, stroke, 'stroke-width': 1 });
+/** A disc. @param {number} cx @param {number} cy @param {number} r @param {string} [fill] @param {Record<string, any>} [a] */
+const disc = (cx, cy, r, fill = C.slateLight, a = {}) => s('circle', { cx, cy, r, fill, ...a });
 
 export default (/** @type {string} */ time) => {
   const a = hands(time);
@@ -34,7 +37,6 @@ export default (/** @type {string} */ time) => {
     ticks.push(`M${(CX + from * sin).toFixed(1)} ${(CY - from * cos).toFixed(1)} L${(CX + (R - 1) * sin).toFixed(1)} ${(CY - (R - 1) * cos).toFixed(1)}`);
   }
   const turn = { transform: 'rotate(-6 134 52)' };
-  const arms = 'M9.5 60 L4.5 51 M17.5 60 L22.5 51';
   return [
     g(
       'pfx-slip',
@@ -49,41 +51,34 @@ export default (/** @type {string} */ time) => {
     block(24, 77, 80, 3),
     s('path', { d: 'M28 51 L64 16 L100 51 Z', fill: STONE, stroke: C.slate, 'stroke-width': 2, 'stroke-linejoin': 'round' }),
     block(29, 50, 70, 5, C.slate),
-    // the cable from the dial down to a post in the street
+    // the lightning rod on the roof and its cable down to a post in the street
+    line('M90 41 V17', C.slate, 1.6),
+    disc(90, 23, 1.8, C.slate),
     line(`${CABLE} V80`, C.slate, 1.8),
     g(
       'pfx-dial',
-      s('circle', { cx: CX, cy: CY, r: R, fill: C.white, stroke: C.slate, 'stroke-width': 2.5 }),
+      disc(CX, CY, R, C.white, { stroke: C.slate, 'stroke-width': 2.5 }),
       line(ticks.join(' '), C.slate, 1.5),
       vars(g('pfx-hh', line(`M${CX} ${CY} v-6.5`, C.slate, 3)), { a: `${a.hour}deg` }),
       vars(g('pfx-mh', line(`M${CX} ${CY} v-9.5`, C.coral, 2)), { a: `${a.minute}deg` }),
-      s('circle', { cx: CX, cy: CY, r: 2, fill: C.slate }),
+      disc(CX, CY, 2, C.slate),
     ),
-    // the inventor: legs, coat, raised arms, wild white hair, goggles pushed up on the forehead
-    g(
-      'pfx-man',
-      line('M11 71 V79 M16 71 V79', C.slate, 2.6),
-      line(arms, C.slate, 4.2),
-      line(arms, C.white, 2.4),
-      s('path', { d: 'M9 58 H18 L20 72 H7 Z', fill: C.white, stroke: C.slate, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }),
-      line('M13.5 59 V72', C.steel, 1),
-      s('path', { d: 'M8 55 L5 51 L8.5 51.5 L7 46.5 L11 49 L13.5 44.5 L16 49 L20 46.5 L18.5 51.5 L22 51 L19 55 Z', fill: C.white, stroke: C.slate, 'stroke-width': 1, 'stroke-linejoin': 'round' }),
-      s('circle', { cx: 13.5, cy: 53.5, r: 3.5, fill: '#f1c9a5', stroke: C.slate, 'stroke-width': 1 }),
-      line('M10.4 52 h6.2', C.slate, 2.4),
-      line('M11.7 52 h0.1 M15.2 52 h0.1', C.steel, 1.4),
-    ),
-    g('pfx-glow', s('circle', { cx: CX, cy: CY, r: R, fill: 'none', stroke: BOLT, 'stroke-width': 3 })),
-    g('pfx-cloud', s('circle', { cx: 108, cy: 1, r: 8, fill: C.slateLight }), s('circle', { cx: 121, cy: -1, r: 10, fill: C.slate }), s('circle', { cx: 134, cy: 1, r: 8, fill: C.slateLight })),
-    s('rect', { class: 'pfx-a pfx-flash', x: 0, y: 0, width: 160, height: 80, fill: '#fff3b8' }),
+    g('pfx-cloud', disc(27, 0, 8), disc(40, -2, 10, C.slate), disc(53, 0, 8)),
+    g('pfx-cloud', disc(108, 1, 8), disc(121, -1, 10, C.slate), disc(134, 1, 8)),
+    s('rect', { class: 'pfx-a pfx-flash', x: 0, y: 0, width: 160, height: 80, fill: HOT }),
+    // the strike: a ring ripples out from the tip of the rod, a hot glow with rays round it
+    g('pfx-glow', disc(90, 17.5, 5, 'none', { stroke: BOLT, 'stroke-width': 2 })),
+    g('pfx-burst', disc(90, 17.5, 7, BOLT, { 'fill-opacity': 0.4 }), line(RAYS, C.slate, 3.4), line(RAYS, BOLT, 1.8), disc(90, 17.5, 3, C.white)),
     ...[
-      [C.slate, 5.5],
-      [BOLT, 3],
-    ].map(([stroke, w]) => line('M117 5 L101 11 L107 13 L88 19 L94 21 L72.8 27.2', /** @type {string} */ (stroke), /** @type {number} */ (w), { class: 'pfx-a pfx-bolt', pathLength: 1 })),
-    line(CABLE, BOLT, 3.2, { class: 'pfx-a pfx-arc', pathLength: 1 }),
+      [C.slate, 6.5],
+      [BOLT, 3.8],
+      [C.white, 1.2],
+    ].map(([stroke, w]) => line('M113.3 3 L103.3 7.4 L106.8 8.3 L96.8 12.7 L100.3 13.6 L90 18', /** @type {string} */ (stroke), /** @type {number} */ (w), { class: 'pfx-a pfx-bolt', pathLength: 1 })),
+    line(`M90 18 V41 ${CABLE.slice(6)}`, BOLT, 3.2, { class: 'pfx-a pfx-arc', pathLength: 1 }),
     ...bits([
-      [s('circle', { cx: 107, cy: 59, r: 2, fill: BOLT }), -12, 12, 10, 90],
+      [disc(107, 59, 2, BOLT), -12, 12, 10, 90],
       [s('rect', { x: 106, y: 57, width: 3, height: 3, fill: C.coral }), 10, 16, 4, 140],
-      [s('circle', { cx: 110, cy: 58, r: 1.6, fill: BOLT }), 16, 9, 12, -90],
+      [disc(110, 58, 1.6, BOLT), 16, 9, 12, -90],
     ]),
   ];
 };

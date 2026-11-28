@@ -1,6 +1,5 @@
-/* HAL 9000: a scan line crosses the dark lens, the eye glows up red and is fully lit at --pfx-hit
-   (22 %), then breathes twice, slowly. The two lines of the quote fade in right after and stay until
-   the stage fades (86 %): the scene is long on purpose, to be read. The still keeps it lit. */
+/* HAL 9000: a scan line crosses the dark lens, the eye glows up red, fully lit at --pfx-hit (22 %),
+   breathes twice. The quote fades in right after and stays until the stage fades (86 %), to be read. */
 .pfx-hal { --pfx-at: 0.5; }
 .pfx-hal .pfx-heye { animation-name: none; }
 .pfx-hal .pfx-hscan { animation-name: pfx-hl-scan; }
@@ -10,9 +9,9 @@
 .pfx-hal .pfx-hglow { animation-name: pfx-hl-glow; }
 .pfx-hal .pfx-hq1 { animation-name: pfx-hl-q1; }
 .pfx-hal .pfx-hq2 { animation-name: pfx-hl-q2; }
-/* the picker's small tile: the words would be a grey smudge there, so the eye alone, larger */
-.fx-pic .pfx-hal .pfx-hq1, .fx-pic .pfx-hal .pfx-hq2 { display: none; }
-.fx-pic .pfx-hal .pfx-heye { transform: translateY(16px) scale(2); }
+/* the picker's tile: the eye alone, larger (the words would be a smudge) */
+.fx-pic .pfx-hal text { display: none; }
+.fx-pic .pfx-hal .pfx-heye { transform: translateX(54px) scale(1.67); }
 @keyframes pfx-hl-scan {
   0%, 3% { opacity: 0; transform: translateY(-8.5px); }
   5% { opacity: 0.9; }

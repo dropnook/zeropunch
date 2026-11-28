@@ -30,9 +30,9 @@ afterEach(() => {
 });
 
 describe('punch animations: the list', () => {
-  it('the core lists twenty-seven animations, the same as the setting, each 600–1100 ms (film homages up to 3000 ms) with its impact inside', async () => {
+  it('the core lists twenty-six animations, the same as the setting, each 600–1100 ms (film homages up to 3000 ms) with its impact inside', async () => {
     const { NAMES, DURATION, IMPACT, BUZZ } = await import('../../public/js/punchfx.js');
-    expect(NAMES).toHaveLength(27);
+    expect(NAMES).toHaveLength(26);
     expect([...NAMES]).toEqual([...FX_NAMES]);
     expect(NAMES.at(-1)).toBe('answer'); // the newest idea is last
     for (const n of NAMES) {
@@ -230,16 +230,16 @@ describe('punch animations: playing', () => {
     const said = () => layers(area)[0].all().filter((/** @type {any} */ e) => e.tagName === 'text').map((/** @type {any} */ e) => e.textContent);
     m.play('hal', { anchor, time: '08:02', user: 'benj' });
     await settle();
-    expect(said()).toEqual(["I'm sorry, benj.", "I'm afraid I can't do that."]);
+    expect(said()).toEqual(["I'm sorry, benj.", "I'm afraid", "I can't do that."]);
     m.play('hal', { anchor, time: '08:02', user: 'a.very.long.username-32-chars.xx' });
     await settle();
     expect(layers(area)).toHaveLength(1);
-    expect(said()[0]).toBe("I'm sorry, a.very.long.us….");
+    expect(said()).toEqual(["I'm sorry,", 'a.very.long.us….', "I'm afraid", "I can't do that."]); // the long name on a line of its own
     m.play('hal', { anchor, time: '08:02' });
     await settle();
-    expect(said()[0]).toBe("I'm sorry, Dave.");
+    expect(said().slice(0, 2)).toEqual(["I'm sorry,", 'Dave.']);
     const el = await m.still('hal', { user: '<b>x</b>' });
-    expect(el?.all().filter((/** @type {any} */ e) => e.tagName === 'text')[0].textContent).toBe("I'm sorry, <b>x</b>."); // text, never markup
+    expect(el?.all().filter((/** @type {any} */ e) => e.tagName === 'text')[1].textContent).toBe('<b>x</b>.'); // text, never markup
     m.cancelAll();
   });
 
@@ -262,22 +262,27 @@ describe('punch animations: playing', () => {
     expect(b1).toHaveBeenCalledTimes(1);
   });
 
-  it('HAL: the name rules and a quote that fits the stage with the widest 14-character name', async () => {
+  it('HAL: the name rules and a quote that fits the column right of the eye, even with the widest 14-character name', async () => {
     installFakeDom();
-    const { quoteName, quote, fitSize, NAME_MAX } = await import('../../public/fx/hal.js');
+    const { quoteName, quote, fitSize, layout, NAME_MAX } = await import('../../public/fx/hal.js');
     expect(NAME_MAX).toBe(14);
     expect(quoteName('benj')).toBe('benj');
     expect(quoteName('  benj ')).toBe('benj');
     expect(quoteName('abcdefghijklmn')).toBe('abcdefghijklmn'); // exactly 14: whole
     expect(quoteName('abcdefghijklmno')).toBe('abcdefghijklmn…');
     for (const v of [undefined, null, '', '   ', 42]) expect(quoteName(v), String(v)).toBe('Dave');
-    expect(quote('dave')).toEqual(["I'm sorry, dave.", "I'm afraid I can't do that."]);
-    // the base size for an ordinary name; smaller for the widest one, never so small it cannot be read
-    expect(fitSize(quote('benj')[0])).toBe(10.5);
-    expect(fitSize(quote('benj')[1])).toBe(10.5);
-    const wide = fitSize(quote('m'.repeat(32))[0]);
-    expect(wide).toBeLessThan(10.5);
-    expect(wide).toBeGreaterThanOrEqual(6.5);
+    expect(quote('dave')).toEqual(["I'm sorry, dave.", "I'm afraid", "I can't do that."]);
+    // a short name: three lines, one size, set large (was 10.5 for the whole quote under a small eye)
+    expect(layout('benj')).toEqual([["I'm sorry, benj.", 14], ["I'm afraid", 14], ["I can't do that.", 14]]);
+    // a longer name gets a line of its own, so the quote stays large
+    expect(layout('Christoph')).toEqual([["I'm sorry,", 14.8], ['Christoph.', 14.8], ["I'm afraid", 14.8], ["I can't do that.", 14.8]]);
+    expect(layout(undefined).map(([l]) => l)).toEqual(["I'm sorry,", 'Dave.', "I'm afraid", "I can't do that."]);
+    // the widest name shrinks alone, the rest stays large; every line within the column by the estimate
+    const wide = layout('m'.repeat(32));
+    expect(wide[1][0]).toBe('mmmmmmmmmmmmmm….');
+    expect(wide[1][1]).toBeGreaterThanOrEqual(5.5);
+    for (const [l, size] of [...wide, ...layout('W'.repeat(14)), ...layout('benj')]) expect(fitSize(l, 99), l).toBeGreaterThanOrEqual(size);
+    expect(Math.min(...wide.filter((_, i) => i !== 1).map(([, size]) => size))).toBeGreaterThanOrEqual(13.5);
   });
 
   it('the sundial puts the shadow on the hour (night hours rest at the edge)', async () => {

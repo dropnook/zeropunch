@@ -1,8 +1,8 @@
-/* HUD: the crosshair locks onto the time at --pfx-hit (34 %), then the line flickers in. */
+/* HUD: the crosshair locks onto the time (left) at --pfx-hit (34 %), then the words flicker in. */
 .pfx-hud { --pfx-at: 0.62; }
 .pfx-hud .pfx-hcore { animation-name: none; }
 .pfx-hud .pfx-hscan { animation-name: pfx-uscan; }
-.pfx-hud .pfx-hdata, .pfx-hud .pfx-hbars { animation-name: pfx-udata; }
+.pfx-hud .pfx-hdata { animation-name: pfx-udata; }
 .pfx-hud .pfx-hb { animation-name: pfx-ubar; transform-origin: 100% 50%; }
 .pfx-hud .pfx-hx { animation-name: pfx-ux; }
 .pfx-hud .pfx-hdot { animation-name: pfx-udot; }
@@ -14,8 +14,8 @@
 .pfx-hud .pfx-hline { animation-name: pfx-uline; }
 .pfx-hud .pfx-hquote { animation-name: pfx-uquote; }
 /* picker tile: the locked time alone */
-.fx-pic .pfx-hud :is(.pfx-hdata, .pfx-hbars, .pfx-hline, .pfx-hquote, .pfx-hfoot) { display: none; }
-.fx-pic .pfx-hud .pfx-hcore { transform: translateY(6px) scale(1.75); }
+.fx-pic .pfx-hud :is(.pfx-hdata, .pfx-hline, .pfx-hquote, .pfx-hfoot) { display: none; }
+.fx-pic .pfx-hud .pfx-hcore { transform-box: view-box; transform-origin: 31px 40px; transform: translate(49px, 3px) scale(2.2); }
 @keyframes pfx-uscan {
   0%, 4%, 39%, 48% { opacity: 0; transform: none; }
   6%, 50% { opacity: 1; }
@@ -35,7 +35,7 @@
   60% { transform: scaleX(0.6); }
 }
 @keyframes pfx-ux {
-  0%, 8% { opacity: 0; transform: translate(-44px, 20px); }
+  0%, 8% { opacity: 0; transform: translate(-22px, 22px); }
   12%, 44% { opacity: 1; }
   19% { transform: translate(36px, -15px); }
   25% { transform: translate(-16px, 10px); }

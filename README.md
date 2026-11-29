@@ -13,8 +13,9 @@ Zeropunch is a punch clock for your phone: one button, «Punch in/out», and a l
 punch is encrypted in the browser before it leaves the device. The server stores ciphertext of one fixed
 size and never sees a working time, a note or your username in clear. No e-mail address, no real name.
 
-It runs as a small serverless backend (one function for the API, a SQL database) and a static,
-build-free client (HTML, CSS, ES modules, no runtime dependencies, nothing loaded from other origins).
+It runs as one small server (the API and a daily clean-up job on a single SQLite file; self-hosted,
+one Docker container) and a static, build-free client (HTML, CSS, ES modules, no runtime
+dependencies, nothing loaded from other origins).
 English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
 
 ## Features
@@ -24,6 +25,7 @@ English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
   midnight stays one day.
 - **Start screen:** state, clock, the big button and one day's punches (swipe back day by day). No
   banner after a punch: the new chip glows. A tab bar of symbols only: Start, List, Nerd, Settings.
+  One punch per minute: the button waits for the next minute.
 - **List:** newest day on top, days and weeks against the weekly target. «+» asks: a punch or an
   absence. The funnel shows the calendar's holidays ahead (none, 14 days, to the end of the year) and
   filters the days: break too short, a punch missing, rest under 11 h, over 10 h of work, work on a
@@ -39,14 +41,18 @@ English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
 - **Break rules** for the funnel: Switzerland and Liechtenstein, Germany or Austria by law, an own rule
   of one or two steps, or none; automatic (the holiday calendar's country) by default. Short paid
   breaks up to 15 min can be left unchecked.
-- **Week and month sheets** (in the nerd view) for printing or saving as PDF. **Export** as CSV or JSON.
+- **Deleting:** two switches per device, ask before deleting one entry and before deleting a whole
+  day, both on by default.
+- **Week and month sheets** (in the nerd view) for printing or saving as PDF. **Export** as CSV or
+  JSON (in the nerd view only).
 - **Punch link for an NFC sticker:** `/#punch` punches at once (nothing within a minute of the last
   punch), syncs at once and closes the browser tab where the browser allows. With «NFC/RFID punch without
   asking» switched off, or when the link is opened from another web page, it asks «Punch now?» first. On iPhone the link opens the default browser, not the home-screen app.
-- **Settings in groups** with jump buttons on top: Display, Badge reminder, Install app, NFC/RFID,
-  Hours, Data, Account. **Display:** the button's wording («Punch in/out», «Punch», «Clock in/out»,
-  «Clock»; in German «Jetzt stempeln» and «Stempeln» also turn every «Punch» of the app into
-  «Stempel»), eight colours, text size (small, normal, large) and light, dark or automatic (the last
+- **Settings in groups** with jump buttons on top that follow the scroll: Wording, Display,
+  Animation, Badge reminder, App, NFC/RFID, Hours, Retention, Nerd mode, Privacy, Account, Devices.
+  **Wording:** the button's wording («Punch in/out», «Punch», «Clock in/out», «Clock»; in German
+  «Jetzt stempeln» and «Stempeln» also turn every «Punch» of the app into «Stempel»). **Display:**
+  eight colours, text size (small by default, medium, large) and light, dark or automatic (the last
   two per device).
 - **Badge reminder** (off by default, every 25 days when on, adjustable): a note with the first punch
   of the day to validate your badge.
@@ -57,9 +63,11 @@ English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
   this year, everything): statistics as medians (start, end, working time, lunch break, breaks, punches
   a day) and records (earliest start, latest end, longest and shortest day, longest series), per
   weekday, rule breaks, absences with the sick rate, and heatmaps of presence, breaks, punches and the
-  balance. A tech section shows the cryptography, one raw record, the sync state and device facts;
-  only on a tap, «Show my IP address» asks `GET /api/net`, which answers from that one request
-  (address, provider, country, data centre, TLS and HTTP version) and stores nothing.
+  balance. Jump buttons on top follow the scroll; tap a bar or a heatmap cell for its details. A
+  tech section shows the cryptography, one raw record, the sync state and device facts; only on a
+  tap, «Show my IP address» asks `GET /api/net`, which answers from that one request (the address;
+  where the hosting passes them on, also provider, country, data centre, TLS and HTTP version; the
+  Docker server knows the address only) and stores nothing.
 - **CSV import** (nerd view): Zeropunch's own CSV export or a simple `date;time` list, and absences too
   (from the export or as `date;kind[;half][;note]`). The file is read on the device only; the punches
   are encrypted and synced like any other.
@@ -95,7 +103,9 @@ non-extractable WebCrypto key. Sync: the larger `mod` wins.
 3. **A lost password cannot be recovered**: no recovery key, no e-mail reset, no support.
 4. **Usernames are not secret**: registering reveals whether a name is taken. Don't use your name.
 5. **Offline guessing** needs the database **and** `PEPPER`, at 600 000 PBKDF2 rounds per guess.
-6. **Backups at the database provider** keep deleted data restorable for up to 30 days.
+6. **Backups keep deleted data** for as long as the operator keeps them (`scripts/backup-pull.sh`
+   keeps 30 files by default). They hold the same HMACs, ciphertext, wrapped keys and auth hashes as
+   the database.
 7. **The master key is never rotated**; a password change re-wraps the same key.
 8. **Other instances:** reusing username and password elsewhere hands that operator your `authKey`.
 9. **The server can withhold or roll back** records or drop writes; it cannot read or forge them.
@@ -116,14 +126,14 @@ non-extractable WebCrypto key. Sync: the larger `mod` wins.
 
 ## Self-hosting
 
-Two ways to run your own copy: one Docker container on a machine of yours (the simple way), or the
-setup of the official instance on Cloudflare. Both run the same server code (`src/`) and the same app.
+Run your own copy with Docker: one container on a machine of yours, no other service. The database
+is a single SQLite file in a volume. The same server code (`src/`) and the same app as the official
+instance.
 
 ### Self-hosting with Docker
 
-One container, no other service: the database is a single SQLite file in a volume. You need Docker
-with Compose and a reverse proxy that does TLS (Caddy, Traefik, nginx …), because browsers run the
-app over https only.
+You need Docker with Compose and a reverse proxy that does TLS (Caddy, Traefik, nginx …), because
+browsers run the app over https only.
 
 ```sh
 git clone https://github.com/dropnook/zeropunch.git && cd zeropunch
@@ -150,62 +160,35 @@ docker compose up -d
   nginx needs `proxy_set_header Host $host;`, `proxy_set_header X-Forwarded-Proto $scheme;` and
   `proxy_set_header X-Forwarded-For $remote_addr;`. Leave `TRUST_PROXY` off for as long as the port
   can be reached without the proxy.
-- **Settings:** everything is in `.env`; `.env.example` explains each line (the same names as in the
-  table below, `STATS_TOKEN` for the operator statistics included). The server logs no requests.
-- **Backup:** two things, and one is useless without the other: `PEPPER` and the database. Nightly
-  from another machine: see «Backup» below. A copy on the machine itself:
-
-  ```sh
-  docker compose exec zeropunch node server/backup.js          # consistent copy → /data/backup.db
-  docker compose cp zeropunch:/data/backup.db ./zeropunch-backup.db
-  ```
-
-  To restore, stop the container and put that file back into the volume as `/data/zeropunch.db`
-  (owned by uid 1000), with the same `PEPPER`. The daily job (03:17 UTC) still deletes what is due:
-  an account in a backup older than 61 days is gone at the next run unless its owner logs in before.
+- **Settings:** everything is in `.env`; `.env.example` explains each line (the names are in
+  «Variables» below, `STATS_TOKEN` for the operator statistics included). The server logs no requests.
+- **The `/about` link:** `public/_redirects` sends `/about` and `/nfc-video` to the Zeropunch product
+  site. The Docker server follows that file too: keep, change or delete the lines.
 - **Update:** back up, then `git pull` and `docker compose up -d --build`. Database migrations are
   applied at the start.
 - **Without Docker:** the same server runs with a current Node.js alone (developed on Node 26, no
-  packages to install): `PEPPER=… DATA_DIR=/some/folder node server/main.js`.
-
-### Self-hosting on Cloudflare
-
-Zeropunch runs on Cloudflare: a Worker (API, static files, daily Cron Trigger) and a D1 database. You
-need an account there and Node.js with npm.
-
-```sh
-git clone https://github.com/dropnook/zeropunch.git && cd zeropunch
-npm install
-npx wrangler login
-npx wrangler d1 create zeropunch          # put the printed database_id into wrangler.jsonc
-openssl rand -base64 48 | npx wrangler secret put PEPPER
-npx wrangler d1 migrations apply zeropunch --remote
-npx wrangler deploy
-```
-
-- `PEPPER` is the server secret for all HMACs. **Never change it:** account ids, auth hashes and
-  rate-limit counters depend on it; a new value locks everybody out.
-- **Domain:** `wrangler.jsonc` has a custom-domain route for the official instance. Put in your own
-  host name (the zone must be on Cloudflare), or remove `routes` and set `"workers_dev": true`. No host
-  name is hard-coded elsewhere, except `public/_redirects` (`/about` → product site): keep, change or
-  delete it.
-- Only `/api/*` runs through the Worker (`run_worker_first`); static files are served directly with
-  the headers from `public/_headers` (kept equal to `src/headers.js` by a test).
-- The Cron Trigger (`17 3 * * *`) runs the daily retention job.
-- **New version:** `npx wrangler d1 migrations apply zeropunch --remote`, then `npx wrangler deploy`.
-  Coming from 2.3 or older: deploy first, then apply `0003_no_recovery_key.sql` right away. After
-  changing anything in `public/`, bump `CACHE_VERSION` in `public/sw.js`.
+  packages to install): `PEPPER=… DATA_DIR=/some/folder npm start`. It listens on all interfaces
+  (`HOST=0.0.0.0`, `PORT=8080`); behind a proxy on the same machine set `HOST=127.0.0.1`.
 
 ### Backup
 
-Both ways can be backed up the same way, from another machine, without an account anywhere: the
-server hands its database out page by page to whoever holds the secret `BACKUP_TOKEN`, and
-`scripts/backup-pull.sh` (bash, curl and gzip only, so a NAS will do) writes one file per run.
+Two things, and one is useless without the other: `PEPPER` and the database.
 
-1. Set a token on the server, a different value than `STATS_TOKEN`: in `.env` (`BACKUP_TOKEN=…`,
-   then `docker compose up -d`), or `openssl rand -base64 32 | npx wrangler secret put BACKUP_TOKEN`.
-   Without it `GET /api/admin/export` answers `404` like an unknown route; so does a wrong token, and
-   10 wrong tries per network and hour are allowed, then only 404s.
+**A copy on the machine itself:**
+
+```sh
+docker compose exec zeropunch node server/backup.js          # consistent copy → /data/backup.db
+docker compose cp zeropunch:/data/backup.db ./zeropunch-backup.db
+```
+
+**Nightly from another machine**, without an account anywhere: the server hands its database out
+page by page to whoever holds the secret `BACKUP_TOKEN`, and `scripts/backup-pull.sh` (bash, curl and
+gzip only, so a NAS will do) writes one file per run.
+
+1. Set a token on the server, a different value than `STATS_TOKEN`: `BACKUP_TOKEN=…` in `.env` (for
+   example from `openssl rand -base64 32`), then `docker compose up -d`. Without it
+   `GET /api/admin/export` answers `404` like an unknown route; so does a wrong token, and 10 wrong
+   tries per network and hour are allowed, then only 404s.
 2. On the backup machine, put the same token alone into a file only you can read (`chmod 600`) and
    run the script nightly, from cron for example:
 
@@ -219,44 +202,77 @@ server hands its database out page by page to whoever holds the secret `BACKUP_T
    then nothing is removed. A pull that finds no accounts while the newest backup has some is refused
    too (`--allow-empty` if that is really so). The token is never on a command line.
 
-- **Keep the files private.** Nothing in them can be read: accounts are HMACs, records ciphertext.
-  But they hold the wrapped keys and auth hashes, so someone with a copy and `PEPPER` could guess
-  passphrases offline.
+- **Keep the files private.** Nothing in them can be read except days and counts (account creation,
+  last use, last write of each record): accounts are HMACs, records ciphertext. But they hold the
+  wrapped keys and auth hashes, so someone with a copy and `PEPPER` could guess passphrases offline.
+  Keep `PEPPER` away from the backup files.
 - **In a backup:** the tables `users` and `records`, every column as stored. **Not in it:** sessions
   (every device logs in again after a restore), rate-limit counters, spent proof-of-work challenges
   and the remembered sessions of deleted accounts: all short-lived, rebuilt by the server.
+- **Deleted data stays in the backups** for as long as you keep them (30 files by default).
 - **Useless without `PEPPER`:** every account id and auth hash depends on it. Restore with the same one.
-- **Restore** into a fresh database (it never writes into an existing non-empty target):
-
-  ```sh
-  node scripts/backup-restore.mjs zeropunch-….ndjson.gz --sqlite zeropunch.db   # Docker: stop the container, put it into the volume as /data/zeropunch.db (uid 1000)
-  node scripts/backup-restore.mjs zeropunch-….ndjson.gz --sql restore.sql      # Cloudflare: then, on an empty, migrated database:
-  npx wrangler d1 execute zeropunch --remote --file restore.sql
-  ```
-
-  A backup is not one snapshot (records are read after the accounts): the restore drops records
-  whose account is not in it and makes each account's counters fit its records. It needs Node.js only.
 - **Limit:** devices do not send again the punches they made after the backup that was restored:
   on the server those are lost. Restore the newest backup.
 
-### Variables and secrets
+**Restore** into the volume, with the image's own user and the restore script that ships in it. The
+script never writes into an existing non-empty file, so the old database is moved aside first (it stays
+in the volume as `zeropunch.db.before-restore`; delete it once the restore works). The daily job
+(03:17 UTC) still deletes what is due: an account in a backup older than 61 days is gone at the next run
+unless its owner logs in before.
 
-| Name | Kind | Purpose |
+From a file pulled by `backup-pull.sh` (the container user, uid 1000, must be able to read it: the
+pulled files are mode 600, so copy the one you need into a folder of its own first):
+
+```sh
+mkdir -p restore && cp /backup/zeropunch/zeropunch-2026-11-29-0300.ndjson.gz restore/
+chmod 755 restore && chmod 644 restore/*.ndjson.gz
+docker compose stop zeropunch
+docker compose run --rm --no-deps zeropunch mv /data/zeropunch.db /data/zeropunch.db.before-restore
+docker compose run --rm --no-deps -v "$PWD/restore:/restore:ro" zeropunch \
+  node scripts/backup-restore.mjs /restore/zeropunch-2026-11-29-0300.ndjson.gz --sqlite /data/zeropunch.db
+docker compose up -d
+rm -r restore
+```
+
+From a copy made with `server/backup.js` that is still in the volume:
+
+```sh
+docker compose stop zeropunch
+docker compose run --rm --no-deps zeropunch mv /data/zeropunch.db /data/zeropunch.db.before-restore
+docker compose run --rm --no-deps zeropunch cp /data/backup.db /data/zeropunch.db
+docker compose up -d
+```
+
+`mv` fails on a fresh volume that has no database yet: then skip that line. Without Docker, the
+script needs a current Node.js only (22.13 or newer): `node scripts/backup-restore.mjs
+zeropunch-….ndjson.gz --sqlite zeropunch.db`, then put that file into `DATA_DIR` with the server
+stopped.
+
+A backup is not one snapshot (records are read after the accounts): the restore drops records whose
+account is not in it and makes each account's counters fit its records.
+
+### Variables
+
+| Name | Where | Purpose |
 |---|---|---|
-| `PEPPER` | secret | server secret for HMACs (usernames, auth keys, IPs, challenges) |
-| `POW_BITS` | var | proof-of-work difficulty at registration, default `17` |
-| `REG_PER_IP_DAY` | var | registrations per client network and day, default `300` (ten times that per IPv6 /48) |
-| `REG_GLOBAL_DAY` | var | registrations per day above which the proof of work gets harder, default `1000` |
-| `REG_GLOBAL_MAX_DAY` | var | hard ceiling of registrations per day overall, default `5000` |
-| `STATS_TOKEN` | secret, optional | bearer token for `GET /api/admin/stats`; without it the route answers 404 |
-| `BACKUP_TOKEN` | secret, optional | bearer token for `GET /api/admin/export` (the backup, see «Backup»), another value than `STATS_TOKEN`; without it the route answers 404 |
-| `DB` | D1 binding | database `zeropunch` |
-| `ASSETS` | assets binding | `public/` |
+| `PEPPER` | `.env`, required | server secret for HMACs (usernames, auth keys, IPs, challenges), at least 32 characters |
+| `TRUST_PROXY` | `.env` | `1` once a TLS reverse proxy is in front (its `X-Forwarded-*` headers are believed; `2`–`9` for more proxies in a row); default `0` |
+| `LISTEN` | `.env` (compose) | host address and port of the container, default `127.0.0.1:8080` |
+| `STATS_TOKEN` | `.env`, optional | bearer token for `GET /api/admin/stats`; without it the route answers 404 |
+| `BACKUP_TOKEN` | `.env`, optional | bearer token for `GET /api/admin/export` (the backup, see «Backup»), another value than `STATS_TOKEN`; without it the route answers 404 |
+| `POW_BITS` | `.env`, optional | proof-of-work difficulty at registration, default `17` |
+| `REG_PER_IP_DAY` | `.env`, optional | registrations per client network and day, default `300` (ten times that per IPv6 /48) |
+| `REG_GLOBAL_DAY` | `.env`, optional | registrations per day above which the proof of work gets harder, default `1000` |
+| `REG_GLOBAL_MAX_DAY` | `.env`, optional | hard ceiling of registrations per day overall, default `5000` |
+| `DATA_DIR` | without Docker | folder of `zeropunch.db`, default `data/` (in the image: `/data`) |
+| `PORT`, `HOST` | without Docker | where the server listens, default `8080` and `0.0.0.0` |
 
 ### Operator statistics (optional)
 
+Set `STATS_TOKEN=…` in `.env` (for example from `openssl rand -base64 32`), run `docker compose up -d`,
+then:
+
 ```sh
-openssl rand -base64 32 | npx wrangler secret put STATS_TOKEN
 curl -s -H "Authorization: Bearer $STATS_TOKEN" https://<your-host>/api/admin/stats
 ```
 
@@ -268,10 +284,7 @@ right token per network and hour, then only 404s.
 ### Local development
 
 ```sh
-cp .dev.vars.example .dev.vars           # local PEPPER only; .dev.vars is git-ignored
-npm run db:migrate:local                 # = wrangler d1 migrations apply zeropunch --local
-npm run dev                              # = wrangler dev → http://localhost:8787
-curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=17+3+*+*+*"   # run the daily job
+PEPPER=$(openssl rand -base64 48) npm start      # → http://localhost:8080, database in data/
 ```
 
 The session cookie `__Host-zp` is `Secure`: Chrome and Firefox accept it on `http://localhost`, Safari

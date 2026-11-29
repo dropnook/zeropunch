@@ -87,6 +87,10 @@ describe('files that ship', () => {
       expect(d, dir).toMatch(new RegExp(`^COPY ${dir} \\./${dir}$`, 'm'));
       expect(read('.dockerignore'), dir).toMatch(new RegExp(`^!${dir}$`, 'm'));
     }
+    // the restore of a pulled backup runs inside the image (README «Backup»)
+    expect(d).toMatch(/^COPY scripts\/backup-restore\.mjs \.\/scripts\/backup-restore\.mjs$/m);
+    expect(read('.dockerignore')).toMatch(/^!scripts\/backup-restore\.mjs$/m);
+    for (const m of read('scripts/backup-restore.mjs').matchAll(/^import .* from '([^']+)';$/gm)) expect(m[1]).toMatch(/^(node:|\.\.\/server\/)/);
     // no dependency is installed: the server imports nothing outside Node and this repository
     expect(d).not.toMatch(/npm (ci|install)/);
     for (const f of ['app.js', 'assets.js', 'backup.js', 'config.js', 'd1.js', 'healthcheck.js', 'main.js']) {

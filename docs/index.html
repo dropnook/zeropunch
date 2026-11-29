@@ -63,21 +63,21 @@
    ],
    "featureList": [
     "One button, «Punch in/out»: punches pair up in order per day (1st in, 2nd out, …)",
-    "A short punch animation, stamping through the ages from a sundial to a phone tap, twenty-five of them (random by default, chosen from a grid of pictures, can be switched off), with a short vibration on the impact where the phone has one",
+    "A short punch animation, twenty-five of them: sixteen stamping through the ages from a sundial to a phone tap, and nine film homages (random by default, also within one group, chosen from a grid of pictures, can be switched off), with a short vibration on the impact where the phone has one",
     "The start screen shows one day at a time with its punches and total; swipe to earlier days",
     "List with the newest day on top and day and week totals; every punch can be changed or deleted right in the list, a whole day at once; «+» adds a punch or an absence",
     "A filter in the list for the holidays ahead and for days that break a rule: break too short, a punch missing, rest under 11 hours, over 10 hours of work",
     "Break rules of Switzerland and Liechtenstein, Germany or Austria, an own rule, or automatic by the holiday calendar",
     "Time picker with a wheel for hours and minutes",
     "Optional night-shift setting: the day changes at a time you choose",
-    "Absences (vacation, sick, public holiday, time off in lieu, other; whole or half day): vacation and sick days count towards the target, public holidays lower it, time off in lieu uses up overtime",
+    "Absences (vacation, sick, public holiday, time off in lieu, other; a whole day or two half days, also of two kinds): vacation and sick days count towards the target, public holidays lower it, time off in lieu uses up overtime",
     "The public holidays of your canton or country come by themselves, Monday to Friday",
     "A week or month sheet to print or save as PDF",
     "Settings in groups: text size, light, dark or automatic, the wording of the button, eight colours",
     "Punch with an NFC sticker: hold the phone to a sticker on your locker, desk, notebook or bag; punches at once, or asks first if you prefer",
     "Optional badge reminder: at the earliest every 25 calendar days (adjustable), a note with the first punch of the day to validate your badge at the reception",
     "Nerd mode: balance, hours per week (13 weeks) and per month (13 months); for a period you choose, statistics as medians and records, absences, and heatmaps of presence, breaks, punches and balance; a tech section with the cryptography and, only on a tap, your IP address",
-    "CSV import from Zeropunch’s own export or a simple list of date and time; the file is read on the device only",
+    "CSV import from Zeropunch’s own export or a simple list of date and time or date and absence; the file is read on the device only",
     "Works offline and installs as an app; the settings show how on iPhone, iPad and Android",
     "Encrypted in the browser (AES-256-GCM); the server never sees times, notes or settings",
     "No e-mail, no real name: just a username and a password"
@@ -125,7 +125,7 @@
      "name": "How long are my punches kept?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "13 months, then they are deleted for good. Export first what you want to keep, as CSV or JSON."
+      "text": "13 months, then they are deleted for good. Export first what you want to keep, as CSV or JSON, in nerd mode."
      }
     },
     {
@@ -141,7 +141,7 @@
      "name": "Can I record holidays and sick days and print my times?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Absences are entered as a whole or half day, or from–until. Vacation and sick days count towards your target. Public holidays lower it, and those of your canton or country come by themselves. Time off in lieu counts nothing: it uses up overtime. In nerd mode there is a sheet for every week and month to print or save as a PDF."
+      "text": "Yes. Absences are entered as a whole or half day (two halves per day), or from–until. Vacation and sick days count towards your target. Public holidays lower it, and those of your canton or country come by themselves. Time off in lieu counts nothing: it uses up overtime. In nerd mode there is a sheet for every week and month to print or save as a PDF."
      }
     },
     {
@@ -149,7 +149,7 @@
      "name": "Can I bring my old times along?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes, as a CSV file: Zeropunch’s own export or a simple list of date and time, for example saved from a spreadsheet. The import is in nerd mode. The file is read on your phone and never sent anywhere. The punches are encrypted like all the others."
+      "text": "Yes, as a CSV file: Zeropunch’s own export or a simple list of date and time (absences too), for example saved from a spreadsheet. The import is in nerd mode. The file is read on your phone and never sent anywhere. The punches are encrypted like all the others."
      }
     },
     {
@@ -165,7 +165,7 @@
      "name": "Is it free? Can I run it myself?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Zeropunch is free and open source under the AGPL-3.0. A copy of your own runs with Docker on your server, or on a small serverless backend. The README on GitHub explains the setup."
+      "text": "Yes. Zeropunch is free and open source under the AGPL-3.0. A copy of your own runs in one Docker container on your server, with a backup that a NAS can pull every night. The README on GitHub explains the setup."
      }
     }
    ]
@@ -279,7 +279,7 @@
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="M15.5 16.5l1.5 1.5 2.5-3"/></svg>
         <h3>Absences and a sheet to print</h3>
-        <p>Vacation, sick, time off in lieu or a public holiday: mark a whole or half day, or a range of days. Vacation and sick days count towards your target. Time off in lieu counts nothing: it uses up your overtime. In nerd mode there is a sheet for every week and month to print or save as a PDF.</p>
+        <p>Vacation, sick, time off in lieu or a public holiday: mark a whole day, half a day (two halves fit on one day, also of two kinds) or a range of days. Vacation and sick days count towards your target. Time off in lieu counts nothing: it uses up your overtime. In nerd mode there is a sheet for every week and month to print or save as a PDF.</p>
       </article>
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><circle cx="15" cy="15" r="1.6"/></svg>
@@ -289,7 +289,7 @@
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></svg>
         <h3>Nerd mode</h3>
-        <p>Balance for the week, the month and 12 months. Hours per week and per month. For a period you choose: typical times as medians, records, absences and heatmaps of presence, breaks, punches and balance. Your IP address only if you ask. Bring old times along from a CSV file, read on your phone only.</p>
+        <p>Balance for the week, the month and 12 months. Hours per week and per month. For a period you choose: typical times as medians, records, absences and heatmaps of presence, breaks, punches and balance. Your IP address only if you ask. Bring old times and absences along from a CSV file, read on your phone only.</p>
       </article>
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18 7.5 7l4 11M5 14h5"/><circle cx="17" cy="13" r="4"/><path d="M17 9v8"/></svg>
@@ -360,6 +360,7 @@
       <li><b>A lost password cannot be recovered.</b> No back door, no reset by e-mail. The punches stay unreadable, and the account is deleted after 61 days without use.</li>
       <li><b>Usernames are not secret.</b> Registering tells you whether a name is taken. Pick one that does not identify you.</li>
       <li><b>A long password matters.</b> Whoever obtained the database and the server secret could try passwords offline, at 600 000 PBKDF2 rounds per guess.</li>
+      <li><b>Backups keep deleted data for a while.</b> An operator who backs up the database can restore what was deleted for as long as the backups are kept (up to 30 days at the official instance). They hold the same ciphertext and hashes as the database, nothing readable.</li>
     </ul>
   </div>
 </section>
@@ -381,9 +382,9 @@
     <h2>Limits, <em>stated plainly</em></h2>
     <p class="sub">Zeropunch keeps as little as it can, for as short as it can.</p>
     <div class="limits">
-      <div class="limit"><span class="num">13</span><span class="unit">months per punch</span><p>After 13 months a punch is deleted for good, on your device and on the server. Export first what you want to keep: CSV or JSON.</p></div>
+      <div class="limit"><span class="num">13</span><span class="unit">months per punch</span><p>After 13 months a punch is deleted for good, on your device and on the server. Export first what you want to keep: CSV or JSON, in nerd mode.</p></div>
       <div class="limit"><span class="num">12</span><span class="unit">punches a day</span><p>The app takes no more than 12 punches a day. The button then waits for the next day.</p></div>
-      <div class="limit"><span class="num">61</span><span class="unit">days without use</span><p>An account that is not used for 61 days is deleted with all its punches. The app warns you before that.</p></div>
+      <div class="limit"><span class="num">61</span><span class="unit">days without use</span><p>An account that is not used for 61 days is deleted with all its punches. If you come back after more than 30 days away, the app reminds you of this.</p></div>
     </div>
   </div>
 </section>
@@ -403,12 +404,12 @@
     <details><summary>What if I forget my password?</summary><p>Then nobody can read your punches any more. A password cannot be reset. The account is deleted after 61 days without use. While you are still logged in, you can change the password in the settings.</p></details>
     <details><summary>I punched wrong. Can I fix it?</summary><p>Yes, in the list. Every punch has a pencil to change it and a bin to delete it. Add a forgotten punch with «+», up to 13 months back.</p></details>
     <details><summary>Do I have to install an app?</summary><p>No. Zeropunch runs in the browser. You can add it to your home screen, and it keeps punching without a connection.</p></details>
-    <details><summary>How long are my punches kept?</summary><p>13 months, then they are deleted for good. Export first what you want to keep, as CSV or JSON.</p></details>
+    <details><summary>How long are my punches kept?</summary><p>13 months, then they are deleted for good. Export first what you want to keep, as CSV or JSON, in nerd mode.</p></details>
     <details><summary>Can I punch with an NFC sticker?</summary><p>Yes. Stick an NFC sticker on your locker, desk, notebook or bag and hold your phone to it. On an iPhone your work badge often does the job too, if it has an NFC chip. The instructions are in the settings.</p></details>
-    <details><summary>Can I record holidays and sick days and print my times?</summary><p>Yes. Absences are entered as a whole or half day, or from–until. Vacation and sick days count towards your target. Public holidays lower it, and those of your canton or country come by themselves. Time off in lieu counts nothing: it uses up overtime. In nerd mode there is a sheet for every week and month to print or save as a PDF.</p></details>
-    <details><summary>Can I bring my old times along?</summary><p>Yes, as a CSV file: Zeropunch’s own export or a simple list of date and time, for example saved from a spreadsheet. The import is in nerd mode. The file is read on your phone and never sent anywhere. The punches are encrypted like all the others.</p></details>
+    <details><summary>Can I record holidays and sick days and print my times?</summary><p>Yes. Absences are entered as a whole or half day (two halves per day), or from–until. Vacation and sick days count towards your target. Public holidays lower it, and those of your canton or country come by themselves. Time off in lieu counts nothing: it uses up overtime. In nerd mode there is a sheet for every week and month to print or save as a PDF.</p></details>
+    <details><summary>Can I bring my old times along?</summary><p>Yes, as a CSV file: Zeropunch’s own export or a simple list of date and time (absences too), for example saved from a spreadsheet. The import is in nerd mode. The file is read on your phone and never sent anywhere. The punches are encrypted like all the others.</p></details>
     <details><summary>I work night shifts. Does that work?</summary><p>Yes. Turn on night shifts in the settings and choose when your day changes, for example at 04:00. A shift over midnight stays one day.</p></details>
-    <details><summary>Is it free? Can I run it myself?</summary><p>Yes. Zeropunch is free and open source under the AGPL-3.0. A copy of your own runs with Docker on your server, or on a small serverless backend. The <a href="https://github.com/dropnook/zeropunch#self-hosting">README on GitHub</a> explains the setup.</p></details>
+    <details><summary>Is it free? Can I run it myself?</summary><p>Yes. Zeropunch is free and open source under the AGPL-3.0. A copy of your own runs in one Docker container on your server, with a backup that a NAS can pull every night. The <a href="https://github.com/dropnook/zeropunch#self-hosting">README on GitHub</a> explains the setup.</p></details>
     <p class="ctas center"><a class="btn" href="https://zeropunch.app/">Open Zeropunch</a></p>
   </div>
 </section>

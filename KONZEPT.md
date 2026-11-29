@@ -44,8 +44,10 @@ Konto-Kennung und lassen sich ohne `PEPPER` keinem Konto zuordnen.
 5. **Raten offline.** Eine Kopie der Datenbank allein reicht nicht: Auth-Hashes sind HMACs unter
    `PEPPER`, das Schlüssel-Paket ist mit einem aus `PEPPER` abgeleiteten Schlüssel verschlüsselt. Wer
    Datenbank **und** `PEPPER` hat, kann raten, 600 000 PBKDF2-Runden pro Versuch.
-6. **Sicherungen beim Datenbank-Anbieter:** Zurückspulen auf jede Minute der letzten bis zu 30 Tage.
-   So lange kann der Betreiber Gelöschtes zurückholen.
+6. **Sicherungen:** Was der Betreiber sichert (`scripts/backup-pull.sh`, Vorgabe 30 Stände; bei der
+   offiziellen Instanz bis zu 30 Tage), kann er zurückholen, auch Gelöschtes, solange er die
+   Sicherungen aufbewahrt. Darin steht dasselbe wie in der Datenbank: HMACs, Chiffrat, die
+   verschlüsselten Schlüssel-Pakete und Auth-Hashes; mit `PEPPER` erlauben sie Raten offline (Punkt 5).
 7. **Der Hauptschlüssel wechselt nie.** Die Passphrase ändern verpackt ihn nur neu.
 8. **Andere Instanzen.** Wer denselben Namen und dieselbe Passphrase bei einer fremden Instanz nutzt,
    gibt deren Betreiber den `authKey` für dieses Konto. Pro Instanz eine eigene Passphrase.
@@ -54,8 +56,9 @@ Konto-Kennung und lassen sich ohne `PEPPER` keinem Konto zuordnen.
 
 ## 3. Aufbau
 
-Ein kleines Serverless-Backend: eine Funktion für `/api/*` und einen täglichen Job, eine
-SQL-Datenbank (SQLite), statische Dateien direkt mit den Sicherheits-Headern aus `public/_headers`.
+Ein kleiner Server: eine Funktion für `/api/*` und ein täglicher Job auf einer SQLite-Datenbank,
+statische Dateien direkt mit den Sicherheits-Headern aus `public/_headers`. Selbst betrieben läuft er
+in einem Docker-Container (Node, eine SQLite-Datei im Volume).
 Der Client ist HTML, CSS und ES-Module ohne Framework, ohne Build, ohne Abhängigkeit zur Laufzeit,
 ohne CDN und ohne Schrift von aussen; installierbar (Service Worker), stempeln geht ohne Netz
 (Ausgangskorb). Kein Hostname im Code: Origin-Prüfung und Links nehmen die Adresse aus der Anfrage
@@ -106,7 +109,7 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
   anderen Konto unterschieben. Paket-ID: 128 Bit Zufall vom Client.
 - Ändern = gleiche ID neu schreiben, Löschen = Grabstein (`del: true`).
 - **Abwesenheit:** `{ v, kind: "absence", day, type, half, note, ts, tz, del: true, gone, mod }`;
-  `type` ist `vacation`, `sick`, `holiday` oder `other`, `ts` ist 12:00 des Tages und dient nur der
+  `type` ist `vacation`, `sick`, `holiday`, `comp` (Kompensation) oder `other`, `ts` ist 12:00 des Tages und dient nur der
   Aufbewahrung. `del` ist immer `true`, damit ältere Clients sie als Grabstein übergehen; gelöscht ist
   sie, wenn `gone` gesetzt ist.
 - **Einstellungen:** ein Paket mit fester ID (lauter Nullen), z. B. Wochensoll, Tageswechsel,
@@ -140,6 +143,7 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
 ## 6. Grenzen und Missbrauchsschutz
 
 - **App:** höchstens 12 Punches pro (logischem) Tag; jede Abwesenheit belegt einen dieser Plätze.
+  Höchstens ein Punch pro Minute: der Knopf wartet auf die nächste Minute.
 - **Server:** höchstens 1000 Schreibvorgänge pro Konto und UTC-Tag (das Einstellungs-Paket hat ein
   eigenes Budget von 200), sonst `429 daily_limit`; das Paket wartet im Ausgangskorb bis zum nächsten
   Tag. Bewusst weit mehr als 12: Nachträge und ein CSV-Import mehrerer Monate müssen in einem Zug gehen.
@@ -154,7 +158,7 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
   17 Bit: rund 0,2 s am Laptop, 1–1,5 s auf einem 4–6-mal langsameren Gerät (gemessen mit WebCrypto).
 - **Grosszügig pro Netz:** hinter einer Büro- oder Mobilfunkadresse teilen sich viele Leute ein Netz;
   sie sollen sich nicht gegenseitig aussperren. Der Betreiber beobachtet dafür die Nutzung.
-- **Registrieren:** 100 pro Netz und Tag (1000 pro /48), erst zählen, dann prüfen. Über 1000 pro Tag
+- **Registrieren:** 300 pro Netz und Tag (3000 pro /48), erst zählen, dann prüfen. Über 1000 pro Tag
   insgesamt wird die Aufgabe schwerer (+1 Bit pro Verdoppelung, höchstens +6), harte Obergrenze 5000.
   «Name vergeben» verbraucht die Aufgabe und zählt gegen 200 Proben pro Netz (2000 pro /48) und Tag.
 - **Anmelden:** 300 Fehlversuche pro Netz und Stunde (3000 pro /48), danach `429` nur für dieses Netz.
@@ -166,6 +170,9 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
 - Alle Zähler nutzen gehashte Kennungen; der tägliche Job löscht jede Zeile nach spätestens zwei Tagen.
 - **Betreiber-Statistik** `GET /api/admin/stats` nur mit `STATS_TOKEN`, sonst `404`; nur Summen, nie
   eine Kennung oder Zeile eines Kontos.
+- **Betreiber-Sicherung** `GET /api/admin/export` nur mit `BACKUP_TOKEN` (anderer Wert als
+  `STATS_TOKEN`), sonst `404`, 10 Fehlversuche pro Netz und Stunde; liefert `users` und `records`
+  seitenweise, jede Spalte wie gespeichert (README «Backup»).
 
 ## 7. Aufbewahrung und Löschen
 
@@ -190,7 +197,8 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
 
 - Kein Wiederherstellungs-Schlüssel, kein Zurücksetzen per Mail, keine Mail-Adresse.
 - Keine Teams, keine Vorgesetzten-Sicht, kein Lohnexport.
-- Kein Archiv über 13 Monate hinaus, kein verschlüsseltes Backup zum Einlesen.
+- Kein Archiv über 13 Monate hinaus, kein verschlüsseltes Backup zum Einlesen für Nutzer (die
+  Betreiber-Sicherung stellt nur einen ganzen Server wieder her).
 - Kein Fremdcode, keine Tracker, keine Cookies ausser der Sitzung, keine Protokolle mit Namen oder IPs.
 - Keine native App.
 

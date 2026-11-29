@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://zeropunch.dropnook.app/social-preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Zeropunch — a punch clock that knows nothing about you">
+<meta property="og:image:alt" content="Zeropunch — eine Stempeluhr, die nichts über dich weiss">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon.png">
@@ -64,21 +64,21 @@
    ],
    "featureList": [
     "Ein Knopf, «Punch in/out»: die Punches eines Tages bilden der Reihe nach Paare (1. drin, 2. draussen, …)",
-    "Eine kurze Animation beim Punchen, Stempeln durch die Zeiten von der Sonnenuhr bis zum Funk-Chip, fünfundzwanzig davon (zufällig als Vorgabe, aus einem Raster von Bildern wählbar, abschaltbar), mit einem kurzen Vibrieren beim Aufprall, wo das Handy das kann",
+    "Eine kurze Animation beim Punchen, fünfundzwanzig davon: sechzehn Stempeln durch die Zeiten von der Sonnenuhr bis zum Funk-Chip und neun Film-Hommagen (zufällig als Vorgabe, auch innerhalb einer Gruppe, aus einem Raster von Bildern wählbar, abschaltbar), mit einem kurzen Vibrieren beim Aufprall, wo das Handy das kann",
     "Der Start zeigt einen Tag auf einmal mit seinen Punches und der Summe; wischen für frühere Tage",
     "Liste mit dem neusten Tag zuoberst und Tages- und Wochensummen; jeder Punch lässt sich direkt in der Liste ändern oder löschen, ein ganzer Tag auf einmal; «+» trägt einen Punch oder eine Abwesenheit nach",
     "Ein Filter in der Liste für die kommenden Feiertage und für Tage, die eine Regel verletzen: Pause zu kurz, Punch fehlt, Ruhezeit unter 11 Stunden, über 10 Stunden gearbeitet",
     "Pausenregeln der Schweiz und Liechtensteins, Deutschlands oder Österreichs, eine eigene Regel, oder automatisch nach dem Feiertagskalender",
     "Zeitwahl mit einem Rad für Stunden und Minuten",
     "Nachtschichten als Einstellung: der Tag wechselt zu einer Zeit, die du wählst",
-    "Abwesenheiten (Ferien, krank, Feiertag, Kompensation, anderes; ganzer oder halber Tag): Ferien und Krankheit zählen an die Sollzeit, Feiertage senken sie, Kompensation baut Überzeit ab",
+    "Abwesenheiten (Ferien, krank, Feiertag, Kompensation, anderes; ein ganzer Tag oder zwei halbe, auch verschiedene): Ferien und Krankheit zählen an die Sollzeit, Feiertage senken sie, Kompensation baut Überzeit ab",
     "Die Feiertage deines Kantons oder Landes kommen von selbst, Montag bis Freitag",
     "Ein Wochen- oder Monatsblatt zum Drucken oder als PDF",
     "Einstellungen in Gruppen: Schriftgrösse, hell, dunkel oder automatisch, die Wortwahl des Knopfs (auch «Stempeln»), acht Farben",
     "Punchen mit NFC-Kleber: Handy an den Kleber an Spind, Pult, Notebook oder Tasche halten; sofort, oder auf Wunsch mit Rückfrage",
     "Badge-Erinnerung als Einstellung: frühestens alle 25 Kalendertage (wählbar) einmal ein Hinweis beim ersten Punch des Tages, den Badge beim Empfang zu validieren",
     "Nerd-Modus: Saldo, Stunden pro Woche (13 Wochen) und pro Monat (13 Monate); für einen Zeitraum deiner Wahl Statistik als Mediane und Rekorde, Abwesenheiten und Heatmaps für Anwesenheit, Pausen, Punches und Saldo; ein Technik-Teil mit der Kryptographie und, nur auf Knopfdruck, deiner IP-Adresse",
-    "CSV-Import aus dem eigenen Export von Zeropunch oder einer einfachen Liste mit Datum und Zeit; die Datei wird nur auf dem Gerät gelesen",
+    "CSV-Import aus dem eigenen Export von Zeropunch oder einer einfachen Liste mit Datum und Zeit oder Datum und Abwesenheit; die Datei wird nur auf dem Gerät gelesen",
     "Geht offline und lässt sich als App installieren; wie, zeigen die Einstellungen für iPhone, iPad und Android",
     "Im Browser verschlüsselt (AES-256-GCM); der Server sieht nie Zeiten, Notizen oder Einstellungen",
     "Keine Mail, kein echter Name: nur Benutzername und Passwort"
@@ -126,7 +126,7 @@
      "name": "Wie lange bleiben meine Punches?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "13 Monate, dann sind sie endgültig gelöscht. Exportiere vorher, was du behalten willst, als CSV oder JSON."
+      "text": "13 Monate, dann sind sie endgültig gelöscht. Exportiere vorher, was du behalten willst, als CSV oder JSON, im Nerd-Modus."
      }
     },
     {
@@ -142,7 +142,7 @@
      "name": "Kann ich Ferien und Krankheit erfassen und meine Zeiten ausdrucken?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Ja. Abwesenheiten erfasst du als ganzen oder halben Tag, auch von–bis. Ferien und Krankheit zählen an deine Sollzeit. Feiertage senken sie, und die deines Kantons oder Landes kommen von selbst. Kompensation zählt nichts: du baust Überzeit ab. Im Nerd-Modus gibt es für jede Woche und jeden Monat ein Blatt zum Drucken oder als PDF."
+      "text": "Ja. Abwesenheiten erfasst du als ganzen oder halben Tag (zwei halbe pro Tag), auch von–bis. Ferien und Krankheit zählen an deine Sollzeit. Feiertage senken sie, und die deines Kantons oder Landes kommen von selbst. Kompensation zählt nichts: du baust Überzeit ab. Im Nerd-Modus gibt es für jede Woche und jeden Monat ein Blatt zum Drucken oder als PDF."
      }
     },
     {
@@ -150,7 +150,7 @@
      "name": "Kann ich meine alten Zeiten mitnehmen?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Ja, als CSV-Datei: den eigenen Export von Zeropunch oder eine einfache Liste mit Datum und Zeit, zum Beispiel aus einer Tabelle gespeichert. Der Import ist im Nerd-Modus. Die Datei wird auf deinem Handy gelesen und nirgends hingeschickt. Die Punches werden verschlüsselt wie alle anderen."
+      "text": "Ja, als CSV-Datei: den eigenen Export von Zeropunch oder eine einfache Liste mit Datum und Zeit (auch Abwesenheiten), zum Beispiel aus einer Tabelle gespeichert. Der Import ist im Nerd-Modus. Die Datei wird auf deinem Handy gelesen und nirgends hingeschickt. Die Punches werden verschlüsselt wie alle anderen."
      }
     },
     {
@@ -166,7 +166,7 @@
      "name": "Ist es gratis? Kann ich es selbst betreiben?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Ja. Zeropunch ist freie, quelloffene Software unter der AGPL-3.0. Eine eigene Kopie läuft mit Docker auf deinem Server oder auf einem kleinen Serverless-Backend. Wie es geht, steht im README auf GitHub."
+      "text": "Ja. Zeropunch ist freie, quelloffene Software unter der AGPL-3.0. Eine eigene Kopie läuft in einem Docker-Container auf deinem Server, mit einer Sicherung, die ein NAS jede Nacht abholen kann. Wie es geht, steht im README auf GitHub."
      }
     }
    ]
@@ -284,7 +284,7 @@
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="M15.5 16.5l1.5 1.5 2.5-3"/></svg>
         <h3>Abwesenheiten und ein Blatt zum Drucken</h3>
-        <p>Ferien, krank, Kompensation oder Feiertag: als ganzen oder halben Tag erfassen, auch von–bis. Ferien und Krankheit zählen an deine Sollzeit. Kompensation zählt nichts: du baust Überzeit ab. Im Nerd-Modus gibt es für jede Woche und jeden Monat ein Blatt zum Drucken oder als PDF.</p>
+        <p>Ferien, krank, Kompensation oder Feiertag: als ganzen Tag, als halben (zwei Hälften passen auf einen Tag, auch zwei verschiedene) oder von–bis erfassen. Ferien und Krankheit zählen an deine Sollzeit. Kompensation zählt nichts: du baust Überzeit ab. Im Nerd-Modus gibt es für jede Woche und jeden Monat ein Blatt zum Drucken oder als PDF.</p>
       </article>
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><circle cx="15" cy="15" r="1.6"/></svg>
@@ -294,7 +294,7 @@
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></svg>
         <h3>Nerd-Modus</h3>
-        <p>Saldo für Woche, Monat und 12 Monate. Stunden pro Woche und pro Monat. Für einen Zeitraum deiner Wahl: typische Zeiten als Mediane, Rekorde, Abwesenheiten und Heatmaps für Anwesenheit, Pausen, Punches und Saldo. Deine IP-Adresse nur, wenn du fragst. Alte Zeiten holst du aus einer CSV-Datei, gelesen nur auf deinem Handy.</p>
+        <p>Saldo für Woche, Monat und 12 Monate. Stunden pro Woche und pro Monat. Für einen Zeitraum deiner Wahl: typische Zeiten als Mediane, Rekorde, Abwesenheiten und Heatmaps für Anwesenheit, Pausen, Punches und Saldo. Deine IP-Adresse nur, wenn du fragst. Alte Zeiten und Abwesenheiten holst du aus einer CSV-Datei, gelesen nur auf deinem Handy.</p>
       </article>
       <article class="card">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18 7.5 7l4 11M5 14h5"/><circle cx="17" cy="13" r="4"/><path d="M17 9v8"/></svg>
@@ -365,6 +365,7 @@
       <li><b>Ein verlorenes Passwort ist verloren.</b> Keine Hintertür, kein Zurücksetzen per Mail. Die Punches bleiben unlesbar, und das Konto wird nach 61 Tagen ohne Nutzung gelöscht.</li>
       <li><b>Benutzernamen sind nicht geheim.</b> Beim Registrieren erfährt man, ob ein Name vergeben ist. Wähle einen, der dich nicht verrät.</li>
       <li><b>Ein langes Passwort zählt.</b> Wer Datenbank und Server-Geheimnis hätte, könnte Passwörter offline raten, mit 600 000 PBKDF2-Runden pro Versuch.</li>
+      <li><b>Sicherungen behalten Gelöschtes eine Weile.</b> Ein Betreiber, der die Datenbank sichert, kann Gelöschtes zurückholen, solange er die Sicherungen aufbewahrt (bei der offiziellen Instanz bis zu 30 Tage). Darin steht dasselbe wie in der Datenbank: Chiffrat und Hashes, nichts Lesbares.</li>
     </ul>
   </div>
 </section>
@@ -386,9 +387,9 @@
     <h2>Grenzen, <em>klar gesagt</em></h2>
     <p class="sub">Zeropunch behält so wenig wie möglich, so kurz wie möglich.</p>
     <div class="limits">
-      <div class="limit"><span class="num">13</span><span class="unit">Monate pro Punch</span><p>Nach 13 Monaten ist ein Punch endgültig gelöscht, auf deinem Gerät und auf dem Server. Exportiere vorher, was du behalten willst: CSV oder JSON.</p></div>
+      <div class="limit"><span class="num">13</span><span class="unit">Monate pro Punch</span><p>Nach 13 Monaten ist ein Punch endgültig gelöscht, auf deinem Gerät und auf dem Server. Exportiere vorher, was du behalten willst: CSV oder JSON, im Nerd-Modus.</p></div>
       <div class="limit"><span class="num">12</span><span class="unit">Punches pro Tag</span><p>Mehr als 12 Punches pro Tag nimmt die App nicht an. Der Knopf wartet dann auf den nächsten Tag.</p></div>
-      <div class="limit"><span class="num">61</span><span class="unit">Tage ohne Nutzung</span><p>Ein Konto, das 61 Tage nicht benutzt wird, wird samt allen Punches gelöscht. Die App warnt dich vorher.</p></div>
+      <div class="limit"><span class="num">61</span><span class="unit">Tage ohne Nutzung</span><p>Ein Konto, das 61 Tage nicht benutzt wird, wird samt allen Punches gelöscht. Kommst du nach mehr als 30 Tagen zurück, erinnert dich die App daran.</p></div>
     </div>
   </div>
 </section>
@@ -409,12 +410,12 @@
     <details><summary>Was, wenn ich mein Passwort vergesse?</summary><p>Dann kann niemand mehr deine Punches lesen. Ein Passwort lässt sich nicht zurücksetzen. Das Konto wird nach 61 Tagen ohne Nutzung gelöscht. Solange du angemeldet bist, kannst du das Passwort in den Einstellungen ändern.</p></details>
     <details><summary>Ich habe falsch gestempelt. Kann ich das korrigieren?</summary><p>Ja, in der Liste. Jeder Punch hat einen Stift zum Ändern und einen Eimer zum Löschen. Einen vergessenen Punch trägst du mit «+» nach, bis 13 Monate zurück.</p></details>
     <details><summary>Muss ich eine App installieren?</summary><p>Nein. Zeropunch läuft im Browser. Du kannst es auf den Home-Bildschirm legen, und es stempelt auch ohne Netz.</p></details>
-    <details><summary>Wie lange bleiben meine Punches?</summary><p>13 Monate, dann sind sie endgültig gelöscht. Exportiere vorher, was du behalten willst, als CSV oder JSON.</p></details>
+    <details><summary>Wie lange bleiben meine Punches?</summary><p>13 Monate, dann sind sie endgültig gelöscht. Exportiere vorher, was du behalten willst, als CSV oder JSON, im Nerd-Modus.</p></details>
     <details><summary>Kann ich mit einem NFC-Kleber punchen?</summary><p>Ja. Kleb einen NFC-Kleber an Spind, Pult, Notebook oder Tasche und halt das Handy daran. Auf dem iPhone geht oft auch dein Firmenbadge, wenn er einen NFC-Chip hat. Die Anleitung steht in den Einstellungen.</p></details>
-    <details><summary>Kann ich Ferien und Krankheit erfassen und meine Zeiten ausdrucken?</summary><p>Ja. Abwesenheiten erfasst du als ganzen oder halben Tag, auch von–bis. Ferien und Krankheit zählen an deine Sollzeit. Feiertage senken sie, und die deines Kantons oder Landes kommen von selbst. Kompensation zählt nichts: du baust Überzeit ab. Im Nerd-Modus gibt es für jede Woche und jeden Monat ein Blatt zum Drucken oder als PDF.</p></details>
-    <details><summary>Kann ich meine alten Zeiten mitnehmen?</summary><p>Ja, als CSV-Datei: den eigenen Export von Zeropunch oder eine einfache Liste mit Datum und Zeit, zum Beispiel aus einer Tabelle gespeichert. Der Import ist im Nerd-Modus. Die Datei wird auf deinem Handy gelesen und nirgends hingeschickt. Die Punches werden verschlüsselt wie alle anderen.</p></details>
+    <details><summary>Kann ich Ferien und Krankheit erfassen und meine Zeiten ausdrucken?</summary><p>Ja. Abwesenheiten erfasst du als ganzen oder halben Tag (zwei halbe pro Tag), auch von–bis. Ferien und Krankheit zählen an deine Sollzeit. Feiertage senken sie, und die deines Kantons oder Landes kommen von selbst. Kompensation zählt nichts: du baust Überzeit ab. Im Nerd-Modus gibt es für jede Woche und jeden Monat ein Blatt zum Drucken oder als PDF.</p></details>
+    <details><summary>Kann ich meine alten Zeiten mitnehmen?</summary><p>Ja, als CSV-Datei: den eigenen Export von Zeropunch oder eine einfache Liste mit Datum und Zeit (auch Abwesenheiten), zum Beispiel aus einer Tabelle gespeichert. Der Import ist im Nerd-Modus. Die Datei wird auf deinem Handy gelesen und nirgends hingeschickt. Die Punches werden verschlüsselt wie alle anderen.</p></details>
     <details><summary>Ich arbeite Nachtschicht. Geht das?</summary><p>Ja. Schalte in den Einstellungen die Nachtschichten ein und wähle, wann dein Tag wechselt, zum Beispiel um 04:00. Eine Schicht über Mitternacht bleibt ein Tag.</p></details>
-    <details><summary>Ist es gratis? Kann ich es selbst betreiben?</summary><p>Ja. Zeropunch ist freie, quelloffene Software unter der AGPL-3.0. Eine eigene Kopie läuft mit Docker auf deinem Server oder auf einem kleinen Serverless-Backend. Wie es geht, steht im <a href="https://github.com/dropnook/zeropunch#self-hosting">README auf GitHub</a>.</p></details>
+    <details><summary>Ist es gratis? Kann ich es selbst betreiben?</summary><p>Ja. Zeropunch ist freie, quelloffene Software unter der AGPL-3.0. Eine eigene Kopie läuft in einem Docker-Container auf deinem Server, mit einer Sicherung, die ein NAS jede Nacht abholen kann. Wie es geht, steht im <a href="https://github.com/dropnook/zeropunch#self-hosting">README auf GitHub</a>.</p></details>
     <p class="ctas center"><a class="btn" href="https://zeropunch.app/">Zeropunch öffnen</a></p>
   </div>
 </section>
@@ -430,7 +431,7 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p><b><span class="zp">Zero<span>punch</span></span>™</b> von <a href="https://dropnook.app/"><span class="dn">Drop<span>nook</span></span>™</a> · © 2026 Benjamin Müller · freie Software unter der <a href="https://github.com/dropnook/zeropunch/blob/main/LICENSE">AGPL-3.0</a>
+    <p><b><span class="zp">Zero<span>punch</span></span>™</b> von <a href="https://dropnook.app/de/"><span class="dn">Drop<span>nook</span></span>™</a> · © 2026 Benjamin Müller · freie Software unter der <a href="https://github.com/dropnook/zeropunch/blob/main/LICENSE">AGPL-3.0</a>
       · <a href="https://github.com/dropnook/zeropunch/blob/main/TRADEMARKS.md">zu den Namen</a>
       · <a href="https://github.com/dropnook/zeropunch">GitHub</a></p>
     <p class="fine">Diese Seite setzt keine Cookies und lädt nichts von Dritten.</p>

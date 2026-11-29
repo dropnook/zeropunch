@@ -12,6 +12,8 @@ COPY migrations ./migrations
 COPY public ./public
 COPY src ./src
 COPY server ./server
+# The restore of a pulled backup runs inside the image too (README «Backup»).
+COPY scripts/backup-restore.mjs ./scripts/backup-restore.mjs
 
 # The database lives in /data (a volume), owned by the unprivileged user the server runs as (uid 1000).
 RUN mkdir /data && chown node:node /data

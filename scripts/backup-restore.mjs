@@ -1,5 +1,6 @@
 // Restore a backup pulled by scripts/backup-pull.sh (see README «Backup»):
 //   node scripts/backup-restore.mjs <zeropunch-….ndjson.gz> --sqlite <out.db>   fresh database for the Docker server
+//                                                                               (also inside the image: README «Backup»)
 //   node scripts/backup-restore.mjs <zeropunch-….ndjson.gz> --sql <out.sql>     INSERTs for an empty, migrated database
 //                                                                               (npx wrangler d1 execute <db> --remote --file out.sql)
 // No dependencies (node:sqlite, node:zlib). Never writes into an existing non-empty target.
@@ -233,7 +234,7 @@ async function main(argv) {
   console.log(`[restore] accounts whose seq was raised to their records: ${r.seqRaised}; every seq moved up by ${SEQ_GAP}`);
   console.log(`[restore] accounts whose record count was corrected: ${r.nrecFixed}`);
   console.log(`[restore] written: ${r.out}`);
-  if (target.sqlite) console.log('[restore] put it into the data folder as zeropunch.db (server stopped) and start with the same PEPPER.');
+  if (target.sqlite) console.log('[restore] it must be zeropunch.db in the data folder (server stopped); start with the same PEPPER.');
   else console.log('[restore] run it on an empty, migrated database: npx wrangler d1 execute <database> --remote --file <that file>');
 }
 

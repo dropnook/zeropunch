@@ -25,7 +25,7 @@ export function limits(env) {
     regPerNet48: { name: 'rw', max: 10 * num(env.REG_PER_IP_DAY, 300), win: DAY },
     // Soft global threshold: above it the proof of work gets harder (see regExtraBits), nobody is blocked.
     regGlobal: { name: 'rg', max: num(env.REG_GLOBAL_DAY, 1000), win: DAY },
-    // Hard global ceiling per day (same counter as regGlobal). Near plausible demand (see README).
+    // Hard global ceiling per day (same counter as regGlobal). Near plausible demand (see KONZEPT.md §6).
     regGlobalMax: { name: 'rg', max: num(env.REG_GLOBAL_MAX_DAY, 5000), win: DAY },
     // «Name taken» answers per client network and day (username probing), and per IPv6 /48.
     probePerIp: { name: 'pb', max: 200, win: DAY },

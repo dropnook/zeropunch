@@ -549,7 +549,7 @@ describe('outbox and local writes (B7)', () => {
   });
 
   it('punch animation setting: «random» by default, each by name, «off»; unknown → random; survives other writes', async () => {
-    expect(DEFAULT_SETTINGS.fx).toBe('random');
+    expect(DEFAULT_SETTINGS.fx).toBe('random-std'); // new accounts: random among the standard ones
     // the picker's order: «Off» first, «Random» (the default) second, then random within a group
     expect(FX_CHOICES).toEqual([
       'off',
@@ -577,7 +577,6 @@ describe('outbox and local writes (B7)', () => {
       'hud',
       'top',
       'rain',
-      'ripple',
       'fuse',
       'station',
       'grid',
@@ -657,7 +656,7 @@ describe('outbox and local writes (B7)', () => {
   });
 
   it('groups: film homages and standard split the animations; random within a group stays in it, never twice in a row', () => {
-    expect([...FX_GROUPS.film]).toEqual(['tower', 'hal', 'hud', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
+    expect([...FX_GROUPS.film]).toEqual(['tower', 'hal', 'hud', 'top', 'rain', 'fuse', 'station', 'grid', 'answer']);
     // every animation in exactly one group, each group in the list's order
     expect([...FX_GROUPS.film, ...FX_GROUPS.std].sort()).toEqual([...FX_NAMES].sort());
     expect([...FX_GROUPS.std]).toEqual(FX_NAMES.filter((n) => !FX_FILM.has(n)));

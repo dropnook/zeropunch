@@ -2,7 +2,7 @@
 // them), the day by weekday, series, rule breaks and absences. Everything is computed on the device from
 // the days it already has; nothing is asked from the server.
 
-import { zoned, weekday, absenceType, isHoliday, DEFAULT_TZ } from './time.js';
+import { zoned, weekday, absenceType, isHoliday, countedHalves, DAY_HALVES, DEFAULT_TZ } from './time.js';
 import { filterDays } from './listview.js';
 
 const MIN = 60_000;
@@ -100,17 +100,16 @@ export function nerdStats(days, rule) {
     }
   }
 
-  // Absences of your own by kind (a half day counts half) and the calendar's holidays on weekdays.
+  // Absences of your own by kind (a half day counts half; two halves of one kind make a day) and the
+  // calendar's holidays on weekdays. Each counts only the half days it credits (countedHalves over the
+  // whole day, calendar first): an own absence on a day the calendar or other absences already cover
+  // counts nothing here either, so the statistics agree with the balance.
   /** @type {Record<string, number>} */
   const absent = { vacation: 0, sick: 0, comp: 0, holiday: 0, other: 0 };
   for (const d of days) {
-    for (const a of d.absences || []) {
-      if (a.cal) {
-        if (weekday(a.day) < 5) absent.holiday += a.half ? 0.5 : 1;
-        continue;
-      }
-      absent[absenceType(a.type)] += a.half ? 0.5 : 1;
-    }
+    // A calendar holiday on a weekend counts nowhere (the list leaves it out too).
+    const list = (d.absences || []).filter((a) => !(a.cal && weekday(a.day) >= 5));
+    for (const [a, n] of countedHalves(list)) absent[a.cal ? 'holiday' : absenceType(a.type)] += n / DAY_HALVES;
   }
 
   return {

@@ -29,7 +29,8 @@ English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
   filters the days: break too short, a punch missing, rest under 11 h, over 10 h of work, work on a
   weekend or holiday, absences.
 - **Absences:** vacation, sick, public holiday, time off in lieu or other, whole or half day, or one per
-  weekday of a from–until range. Vacation, sick and other credit the day's target (weekly target / 5
+  weekday of a from–until range. A day holds one whole absence or two half ones (also of two kinds, e.g.
+  half a day of vacation and half a day of time off in lieu). Vacation, sick and other credit the day's target (weekly target / 5
   per weekday, half of that for a half day, nothing on weekends); a public holiday lowers the target
   instead; time off in lieu counts nothing, so it uses up the balance.
 - **Public holidays** of a canton or country (Swiss cantons, German states, Liechtenstein, Austria,
@@ -49,7 +50,7 @@ English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
   two per device).
 - **Badge reminder** (off by default, every 25 days when on, adjustable): a note with the first punch
   of the day to validate your badge.
-- **26 punch animations** in two groups, film homages and standard (random by default, random within
+- **25 punch animations** in two groups, film homages and standard (random by default, random within
   one group, one of them, or off; none with «reduce motion»).
 - **Nerd mode** (a switch in the settings): balance for week, month and 12 months, hours per week
   (13 weeks) and per month (13 months). One period for the rest (this or last week or month, 90 days,
@@ -59,8 +60,9 @@ English and German. Design notes (German): [KONZEPT.md](KONZEPT.md).
   balance. A tech section shows the cryptography, one raw record, the sync state and device facts;
   only on a tap, «Show my IP address» asks `GET /api/net`, which answers from that one request
   (address, provider, country, data centre, TLS and HTTP version) and stores nothing.
-- **CSV import** (nerd view): Zeropunch's own CSV export or a simple `date;time` list. The file is read
-  on the device only; the punches are encrypted and synced like any other.
+- **CSV import** (nerd view): Zeropunch's own CSV export or a simple `date;time` list, and absences too
+  (from the export or as `date;kind[;half][;note]`). The file is read on the device only; the punches
+  are encrypted and synced like any other.
 - **Offline first:** installable app, punches wait in an outbox. An installed app looks for a new
   version once a day and loads it by itself.
 - **Account:** username (3–32 characters, `a–z 0–9 . _ -`) and password (at least 6 characters,
@@ -103,7 +105,7 @@ non-extractable WebCrypto key. Sync: the larger `mod` wins.
 - **13 months:** punches and absences live 396 days; the app drops older ones and deletes them on the
   server, and a daily job deletes records not written for 396 days as a backstop.
 - **61 days without use:** the account is deleted with all records and sessions. No recovery, no e-mail.
-- **12 punches per day** in the app (an absence takes one place); the server accepts **1000 record
+- **12 punches per day** in the app (each absence takes one place); the server accepts **1000 record
   writes per account and UTC day** (back-entries and a CSV import of several months fit in one go),
   then `429 daily_limit` and the writes wait until the next day.
 - **5000 records per account**, fixed record size, at most 20 sessions, request bodies at most 8 KiB.

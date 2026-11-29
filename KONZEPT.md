@@ -1,6 +1,6 @@
 # Zeropunch – Konzept
 
-Stand 2026-11-28 · Version 2026.11.28-4
+Stand 2026-11-29 · Version 2026.11.29
 
 ## 1. Ziel
 
@@ -132,10 +132,14 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
 - **Gutschrift einer Abwesenheit:** ganzer Werktag = Wochensoll / 5, halber Tag die Hälfte, Samstag
   und Sonntag nichts. Saldo = gearbeitet + Gutschrift − Soll; Abwesenheit und Punches am selben Tag
   zählen beide.
+- **Ein Tag Abwesenheit pro Tag:** eine ganze oder zwei halbe (beliebige Arten, auch zweimal dieselbe).
+  Der Server kann das nicht prüfen; schreiben zwei Geräte offline mehr, zählt der Tag trotzdem höchstens
+  einen Tag (feste Reihenfolge: Feiertage zuerst, dann ganze vor halben, dann nach ID), und der
+  Überschuss lässt sich in der Liste löschen.
 
 ## 6. Grenzen und Missbrauchsschutz
 
-- **App:** höchstens 12 Punches pro (logischem) Tag; eine Abwesenheit belegt einen dieser Plätze.
+- **App:** höchstens 12 Punches pro (logischem) Tag; jede Abwesenheit belegt einen dieser Plätze.
 - **Server:** höchstens 1000 Schreibvorgänge pro Konto und UTC-Tag (das Einstellungs-Paket hat ein
   eigenes Budget von 200), sonst `429 daily_limit`; das Paket wartet im Ausgangskorb bis zum nächsten
   Tag. Bewusst weit mehr als 12: Nachträge und ein CSV-Import mehrerer Monate müssen in einem Zug gehen.

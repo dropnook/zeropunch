@@ -58,6 +58,20 @@ export function controllerWatch(hadController) {
 export const linkPunchAsks = (withoutAsking, referrer) => !withoutAsking || !!referrer;
 
 /**
+ * After a punch the button rests until the next minute: two punches in one minute make a pair of
+ * 0:00, and a burst of taps filled the day's twelve punches at once. Returns the start of the minute
+ * (epoch ms) from which the next punch may be made, or 0 when one may be made now. Entries in the
+ * future (a wrong clock) do not count.
+ * @param {{ ts: number }[]} entries @param {number} now
+ */
+export function nextPunchFrom(entries, now) {
+  const last = entries.reduce((m, e) => (e.ts <= now ? Math.max(m, e.ts) : m), 0);
+  if (!last) return 0;
+  const minute = Math.floor(last / 60_000);
+  return minute === Math.floor(now / 60_000) ? (minute + 1) * 60_000 : 0;
+}
+
+/**
  * May the tab a punch link opened close itself now? Only after a punch was made by that link with
  * «without asking», when nothing waits to be sent and no dialog (e.g. the badge reminder) is open,
  * and the tab holds nothing but this one page.

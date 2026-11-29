@@ -238,8 +238,8 @@ describe('credits and the list', () => {
     setLang('de');
     expect(absenceRows(may, 42)[0].label).toBe('Tag der Arbeit · halber Tag');
     expect(absenceLabel(holidayAbsences('CH-LU', '2026-05-14', '2026-05-14')[0])).toBe('Auffahrt');
-    // a stored absence keeps its bin
-    expect(absenceRows(/** @type {any} */ ({ day: '2026-12-23', absences: [manual('2026-12-23')] }), 42)[0].controls.map((x) => x.kind)).toEqual(['delete']);
+    // a stored absence keeps its pencil and its bin
+    expect(absenceRows(/** @type {any} */ ({ day: '2026-12-23', absences: [manual('2026-12-23')] }), 42)[0].controls.map((x) => x.kind)).toEqual(['edit', 'delete']);
   });
 
   it('time off in lieu shows what it takes from the balance: −8:24, with 2 h worked −6:24, a half day at most −4:12', () => {

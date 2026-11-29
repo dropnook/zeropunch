@@ -1,25 +1,19 @@
-// Digital rain: a black plate, a few columns of green glyphs (digits, some maths and latin signs,
-// every other column mirrored) fall fast, slow down, and the punch time resolves in the middle out of
-// two flickering scrambles, bright white-green. Our own glyph set in the system monospace face.
+// Digital rain: a black plate, columns of green glyphs fall. Each of the five characters of the time
+// has its own column: its stream slows where the big character will stand, the head grows through a
+// few flickering symbols (a quick decode) and locks into the real one with a white-green flash, one
+// column after the other (left to right; right to left on a punch out). The background rain dims and
+// thins out behind. Digits and a few neutral signs in the system monospace face, our own design.
 import { s, g, vars, uid } from '../js/punchfx.js';
 
 const MONO = 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Roboto Mono", monospace';
-const GLYPHS = '0123456789Z∑πΔ±≡÷<>*=+¦T7314';
-const STEP = 8.4;
-const GREEN = '#22d65a';
-const HEAD = '#d6ffe2';
-const BRIGHT = '#effff3';
-/** Columns: x, glyphs, where the head starts and ends (user units; it slows down on the way). */
-const COLS = [
-  [9, 5, -10, 96],
-  [26, 4, 30, 84],
-  [43, 6, -34, 66],
-  [60, 4, 14, 104],
-  [77, 5, -26, 58],
-  [94, 4, 40, 92],
-  [111, 6, -18, 72],
-  [128, 4, 6, 100],
-  [147, 5, -40, 80],
+const GLYPHS = '0123456789+=<>*%#';
+const N = 7; // glyphs per stream
+const BIG = 32;
+const CX = (/** @type {number} */ i) => 80 + (i - 2) * 19.6;
+/** Background columns: x, start and end of the head (user units, linear over the scene). */
+const BG = [
+  [5, -30, 150], [19, 10, 170], [33, -70, 120], [47, -20, 190], [62, 20, 160],
+  [98, -50, 140], [113, 0, 185], [127, -80, 110], [141, -10, 175], [155, 30, 150],
 ];
 
 /** A small deterministic generator, seeded by the time (each punch rains a little differently). @param {string} seed */
@@ -29,36 +23,56 @@ function rng(seed) {
   return () => (n = (n * 16807) % 2147483647) / 2147483647;
 }
 
-export default (/** @type {string} */ time, /** @type {{ mini?: boolean }} */ _o = {}) => {
+export default (/** @type {string} */ time, /** @type {{ out?: boolean }} */ o = {}) => {
   const t = /^\d{1,2}:\d{2}$/.test(time) ? time.padStart(5, '0') : '00:00';
   const r = rng(t);
-  const pick = () => GLYPHS[Math.floor(r() * GLYPHS.length)];
-  const scramble = () => [...t].map((ch) => (ch === ':' ? ':' : pick())).join('');
-  const font = { 'font-family': MONO, 'text-anchor': 'middle' };
-  const id = uid('rain-hush');
-  const cols = COLS.map(([x, n, a, b], i) => {
-    const spans = [];
-    for (let k = 0; k < n; k++) {
-      const head = k === n - 1;
-      spans.push(s('tspan', { x, dy: k ? STEP : 0, fill: head ? HEAD : GREEN, 'fill-opacity': head ? 1 : (0.22 + (0.7 * k) / (n - 1)).toFixed(2) }, pick()));
-    }
-    const mirror = i % 2 ? { transform: `matrix(-1 0 0 1 ${2 * x} 0)` } : {};
-    return vars(g('pfx-rcol', s('text', { y: -(n - 1) * STEP, 'font-size': 7.4, 'font-weight': 600, ...font, ...mirror }, ...spans)), {
-      a: `${a}px`,
-      m: `${a + (b - a) * 0.82}px`,
-      b: `${b}px`,
-    });
+  const pick = (/** @type {string} */ not = '') => {
+    let c;
+    do c = GLYPHS[Math.floor(r() * GLYPHS.length)];
+    while (c === not);
+    return c;
+  };
+  const [trail, hush, beam] = ['rtr', 'rhu', 'rbe'].map((p) => uid(p));
+  /** A vertical stream, head (last glyph) at local y 0, drawn down the column at x. */
+  const stream = (/** @type {number} */ x) =>
+    s(
+      'text',
+      { x: 0, y: 0, transform: `translate(${x - 2.2} ${-(N - 1) * 8.4}) rotate(90)`, rotate: -90, 'font-size': 7.4, 'font-weight': 600, 'letter-spacing': 3.96, 'font-family': MONO, fill: `url(#${trail})` },
+      Array.from({ length: N }, () => pick()).join(''),
+    );
+  const big = (/** @type {string} */ ch, /** @type {number} */ x, /** @type {Record<string, any>} */ a) =>
+    s('text', { x, y: 51.4, 'font-size': BIG, 'font-weight': 700, 'font-family': MONO, 'text-anchor': 'middle', ...a }, ch);
+  const cols = [...t].map((ch, i) => {
+    const x = CX(i);
+    const rank = o.out ? 4 - i : i;
+    return vars(
+      g(
+        'pfx-rc',
+        // the column lights up while its character decodes and locks
+        s('ellipse', { class: 'pfx-a pfx-rbm', cx: x, cy: 26, rx: 10, ry: 38, fill: `url(#${beam})` }),
+        vars(g('pfx-rst', stream(x)), { a: `${-30 - (i % 2) * 22}px` }),
+        ...[1, 2, 3, 4].map((k) => big(ch === ':' ? [':', '.', '+', '='][k - 1] : pick(ch), x, { class: `pfx-a pfx-rd pfx-rd${k}`, fill: k > 2 ? '#7dffa6' : '#22d65a' })),
+        big(ch, x, { class: 'pfx-a pfx-rlk', fill: '#3cf47c' }),
+        big(ch, x, { class: 'pfx-a pfx-rfl', fill: '#f2fff5' }),
+      ),
+      { t: `calc(var(--pfx-hit) - ${(4 - rank) * 165}ms)` },
+    );
   });
-  const word = (/** @type {string} */ str, /** @type {Record<string, any>} */ a) => s('text', { x: 80, y: 49, 'font-size': 25, 'font-weight': 700, ...font, ...a }, str);
+  const stop = (/** @type {number} */ at, /** @type {string} */ c, op = 1) => s('stop', { offset: `${at}%`, 'stop-color': c, 'stop-opacity': op });
   return [
-    s('defs', {}, s('radialGradient', { id, cx: '50%', cy: '50%', r: '50%' }, s('stop', { offset: '0%', 'stop-color': '#000', 'stop-opacity': 0.92 }), s('stop', { offset: '100%', 'stop-color': '#000', 'stop-opacity': 0 }))),
+    s(
+      'defs',
+      {},
+      // along the run (downwards): a fading trail, the head bright
+      s('linearGradient', { id: trail }, stop(0, '#0d7a34', 0.15), stop(80, '#22d65a', 0.9), stop(84, '#d6ffe2')),
+      s('radialGradient', { id: beam, cy: '62%' }, stop(0, '#5dff94', 0.32), stop(100, '#22d65a', 0)),
+      s('radialGradient', { id: hush }, stop(0, '#000', 0.9), stop(100, '#000', 0)),
+    ),
     // the plate reaches past the viewBox: the whole stage is black at any shape
     s('rect', { x: -160, y: -80, width: 480, height: 240, fill: '#020804' }),
-    g('pfx-rrain', ...cols),
+    g('pfx-rbg', ...BG.map(([x, a, b]) => vars(g('pfx-rb', stream(x)), { a: `${a}px`, b: `${b}px` }))),
     // a soft dark hush behind the time, so it reads over the rain
-    g('pfx-rhush', s('rect', { x: 22, y: 14, width: 116, height: 50, fill: `url(#${id})` })),
-    g('pfx-rs1', word(scramble(), { fill: GREEN })),
-    g('pfx-rs2', word(scramble(), { fill: GREEN })),
-    g('pfx-rtime', word(t, { fill: 'none', stroke: '#57ff8e', 'stroke-width': 2.4, 'stroke-opacity': 0.5, 'stroke-linejoin': 'round' }), word(t, { fill: BRIGHT })),
+    g('pfx-rhush', s('rect', { x: 12, y: 12, width: 136, height: 56, fill: `url(#${hush})` })),
+    ...cols,
   ];
 };

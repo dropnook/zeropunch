@@ -97,9 +97,9 @@
    pinch zoom stays for whoever needs it. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 /* Text size (settings, «A A A»; kept on the device): every font size is in rem, so this scales all
-   text; animations, charts and the tab bar keep their own size. The middle size is the default. */
-html { font-size: 110%; }
-html[data-size="s"] { font-size: 100%; }
+   text; animations, charts and the tab bar keep their own size. The small size is the default. */
+html { font-size: 100%; }
+html[data-size="m"] { font-size: 110%; }
 html[data-size="l"] { font-size: 122%; }
 
 body {
@@ -882,7 +882,7 @@ dialog h2 { margin-top: 0; }
 .dv-empty.dv-absent { color: var(--accent); font-weight: 600; border-style: solid; }
 .list-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 2px 0 6px; }
 .icon-gap { flex: none; width: 44px; height: 44px; }
-.pair.absence .abs-main { cursor: default; }
+.pair.absence span.abs-main { cursor: default; }
 .abs-label { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .abs-src { flex: none; margin-left: 8px; font-size: 0.8rem; color: var(--muted); }
 

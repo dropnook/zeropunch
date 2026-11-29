@@ -5,9 +5,9 @@
 /** The app's list, in its order (punchfx.js loads only when an animation plays, so it is not imported here). */
 export const FX_NAMES = Object.freeze(['sundial', 'hourglass', 'tower', 'tally', 'seal', 'stamp', 'typewriter', 'clock',
   'card', 'turnstile', 'flip', 'validator', 'badge', 'finger', 'iris', 'nfc', 'button', 'hal',
-  'hud', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
+  'hud', 'top', 'rain', 'fuse', 'station', 'grid', 'answer']);
 /** The film homages, as in the app (FX_FILM); the rest is «standard». */
-export const FX_FILM = new Set(['tower', 'hal', 'hud', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
+export const FX_FILM = new Set(['tower', 'hal', 'hud', 'top', 'rain', 'fuse', 'station', 'grid', 'answer']);
 /** @type {Record<string, readonly string[]>} */
 const POOLS = { random: FX_NAMES, 'random-film': FX_NAMES.filter((n) => FX_FILM.has(n)), 'random-std': FX_NAMES.filter((n) => !FX_FILM.has(n)) };
 

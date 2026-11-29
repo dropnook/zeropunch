@@ -5,13 +5,13 @@ import * as realDb from './db.js';
 import * as realApi from './api.js';
 import { encryptRecord, decryptRecord, newId, SETTINGS_ID, jsonSize, PLAINTEXT_SIZE } from './crypto.js';
 import { mergeDecision, nextMod } from './merge.js';
-import { dayKey, logicalDay, addDays, parseDay, zonedToEpoch, isDayKey, absenceType, DEFAULT_TZ } from './time.js';
+import { dayKey, logicalDay, addDays, parseDay, zonedToEpoch, isDayKey, absenceType, absenceRoom, absenceHalves, DEFAULT_TZ } from './time.js';
 
 /**
  * dayStart: minutes after local midnight at which the day changes (0 = midnight; night shifts e.g. 240).
  * holidays: the key of a public-holiday calendar (holidays.js), '' = none; its days are computed, never stored.
  */
-export const DEFAULT_SETTINGS = { v: 1, kind: 'settings', weekHours: 42, nerd: false, dayStart: 0, button: 'inout', fx: 'random', badge: 0, badgeAt: '', linkPunch: true, color: 'orange', holidays: '', pause: '', mod: 0 };
+export const DEFAULT_SETTINGS = { v: 1, kind: 'settings', weekHours: 42, nerd: false, dayStart: 0, button: 'inout', fx: 'random-std', badge: 0, badgeAt: '', linkPunch: true, color: 'orange', holidays: '', pause: '', mod: 0 };
 
 /**
  * Highlight colours (settings.color): the punch button and the second half of the wordmark. Only the
@@ -97,7 +97,6 @@ export const FX_NAMES = /** @type {const} */ ([
   'hud',
   'top',
   'rain',
-  'ripple',
   'fuse',
   'station',
   'grid',
@@ -109,7 +108,7 @@ export const FX_NAMES = /** @type {const} */ ([
  * The one source for the picker's sections, the group choices and punchfx.js (film scenes may run longer).
  * @type {ReadonlySet<string>}
  */
-export const FX_FILM = new Set(['tower', 'hal', 'hud', 'top', 'rain', 'ripple', 'fuse', 'station', 'grid', 'answer']);
+export const FX_FILM = new Set(['tower', 'hal', 'hud', 'top', 'rain', 'fuse', 'station', 'grid', 'answer']);
 
 /** Both groups in the picker's order: film homages, then the standard ones (each in FX_NAMES order). */
 export const FX_GROUPS = /** @type {const} */ ({
@@ -158,6 +157,9 @@ export const RETENTION_MONTHS = Math.round((RETENTION_DAYS * 12) / 365.25);
  * absence expires like a punch on that day). `del` is always true: a client before 2.8 knows no kinds
  * and sees a tombstone it never shows, counts, pairs or rewrites, and it still expires it on time.
  * Whether the absence itself is deleted is `gone` (the absence's own tombstone).
+ * A day holds absences worth one day: one whole or two half ones (time.js absenceRoom, checked in
+ * write()). Records from other devices are never refused, so a day may hold more; every reader caps
+ * it at one day (countedHalves).
  * @param {any} e
  */
 export const isAbsence = (e) => !!e && e.kind === 'absence';
@@ -504,9 +506,10 @@ export class Store extends EventTarget {
     return [...this.entries.values()].filter((e) => !e.del && !isAbsence(e));
   }
 
-  /** All live absences (not deleted), oldest day first. */
+  /** All live absences (not deleted), oldest day first; one day's by id, so every device lists them alike. */
   absences() {
-    return [...this.entries.values()].filter((e) => isAbsence(e) && !e.gone && isDayKey(e.day)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    const cmp = (/** @type {string} */ x, /** @type {string} */ y) => (x < y ? -1 : x > y ? 1 : 0);
+    return [...this.entries.values()].filter((e) => isAbsence(e) && !e.gone && isDayKey(e.day)).sort((a, b) => cmp(a.day, b.day) || cmp(String(a.id), String(b.id)));
   }
 
   /** Live absences on a logical day (except the record `except`). @param {string} day @param {string} [except] */
@@ -514,7 +517,7 @@ export class Store extends EventTarget {
     return this.absences().filter((a) => a.day === day && a.id !== except);
   }
 
-  /** Records that hold a place of the day's MAX_PER_DAY: its punches and its absence. @param {string} day */
+  /** Records that hold a place of the day's MAX_PER_DAY: its punches and each of its absences. @param {string} day */
   dayRecords(day) {
     return this.countDay(day) + this.absencesOn(day).length;
   }
@@ -559,19 +562,28 @@ export class Store extends EventTarget {
       if (!isDayKey(plain.day)) throw new Error('bad_day');
       plain.del = true; // always: older clients must see a tombstone
       if (isExpired(plain, this.trueNow(), this.tz())) throw new Error('too_old');
-      // A new absence (or one moved to another day) needs a day without one and a free place of the 12.
+      // A day holds absences worth one day (absenceRoom); a new absence, or one moved to another day,
+      // also needs a free place of the 12. An edit on its own day may keep or lower its share even
+      // on a day over-full from sync, so the surplus can always be fixed. Deliberately without the
+      // holiday calendar (the app checks that, absenceRoomOn): the store must keep accepting records
+      // from sync and from devices that have not loaded the calendar.
       const moved = !prev || !!prev.gone || prev.day !== plain.day;
-      if (!plain.gone && moved) {
-        if (plain.day > addDays(this.dayOf(this.trueNow()), ABSENCE_AHEAD_DAYS)) throw new Error('too_far');
-        if (this.absencesOn(plain.day, id).length) throw new Error('absence_exists');
-        if (this.dayRecords(plain.day) >= MAX_PER_DAY) throw new Error('no_room');
+      if (!plain.gone) {
+        if (moved && plain.day > addDays(this.dayOf(this.trueNow()), ABSENCE_AHEAD_DAYS)) throw new Error('too_far');
+        const why = absenceRoom(this.absencesOn(plain.day, id), !!plain.half, moved ? 0 : absenceHalves(prev));
+        if (why) throw new Error(why);
+        if (moved && this.dayRecords(plain.day) >= MAX_PER_DAY) throw new Error('no_room');
       }
     } else if (!isSettings) {
       if (isExpired(plain, this.trueNow(), this.tz(), this.dayStart)) throw new Error('too_old');
       const day = this.dayOf(plain.ts, plain.tz);
       // A new punch, or one moved onto another day, needs room on that day (an absence takes a place).
       const moved = !prev || prev.del || this.dayOf(prev.ts, prev.tz) !== day;
-      if (!plain.del && moved && this.dayRecords(day) >= MAX_PER_DAY) throw new Error(this.absencesOn(day).length ? 'day_full_abs' : 'day_full');
+      if (!plain.del && moved && this.dayRecords(day) >= MAX_PER_DAY) {
+        const k = this.absencesOn(day).length;
+        // The text names how many absences and punches fill the day (one or two absences now).
+        throw Object.assign(new Error(k ? 'day_full_abs' : 'day_full'), { absences: k, punches: this.countDay(day) });
+      }
     }
     // mod from the corrected clock: a device far ahead must not win every later merge.
     const rec = { ...plain, v: 1, mod: nextMod(prev, this.trueNow()) };
@@ -635,6 +647,35 @@ export class Store extends EventTarget {
     const id = newId();
     await this.write(id, entry);
     return { ...entry, id };
+  }
+
+  /**
+   * Change an absence: its kind, half flag, note or day (write() checks the day's room). A new day gets
+   * noon of that day as `ts`, so the retention follows the day.
+   * @param {string} id @param {{ day?: string, type?: string, half?: boolean, note?: string }} patch
+   * @returns {Promise<any>} the absence as stored (with its id)
+   */
+  async editAbsence(id, patch) {
+    const e = this.entries.get(id);
+    // Deleted meanwhile (another device): nothing to change (the app says «something went wrong»).
+    if (!isAbsence(e) || e.gone) throw new Error('absence_gone');
+    const day = patch.day ?? e.day;
+    if (!isDayKey(day)) throw new Error('bad_day');
+    const { id: _drop, ...rest } = e;
+    const next = {
+      ...rest,
+      day,
+      type: absenceType(patch.type ?? e.type),
+      half: patch.half ?? !!e.half,
+      note: String(patch.note ?? e.note ?? ''),
+    };
+    if (day !== e.day) {
+      const tz = this.tz();
+      const { y, m, d } = parseDay(day);
+      Object.assign(next, { ts: zonedToEpoch(y, m, d, 12, 0, tz), tz });
+    }
+    await this.write(id, next);
+    return { ...next, id };
   }
 
   /** Delete = write a tombstone (an absence: `gone`, it stays `del` for old clients). @param {string} id */

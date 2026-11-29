@@ -562,7 +562,7 @@ export function editedTs(original, opened, day, time, tz, dayStart = 0) {
  * («comp»), other. It is its own record (kind 'absence', see store.js); it never takes part in pairing.
  * It credits the day's target time: weekHours / 5 for a whole day, half of that for a half day, nothing
  * on a Saturday or Sunday (those have no target either). Time off in lieu credits nothing: the balance
- * pays for it.
+ * pays for it. A day holds one whole absence or two half ones (absenceRoom).
  * @typedef {{ id: string, kind: 'absence', day: string, type: string, half?: boolean, note?: string, ts?: number, tz?: string }} Absence
  */
 export const ABSENCE_TYPES = /** @type {const} */ (['vacation', 'sick', 'holiday', 'comp', 'other']);
@@ -581,18 +581,114 @@ export function absenceCredit(a, weekHours) {
   return Number.isFinite(h) && h > 0 ? Math.round(((a.half ? 0.5 : 1) * h * HOUR) / 5) : 0;
 }
 
+// A day holds absences worth one day at most: one whole, or two halves (of any kinds, the same one
+// twice too). Counted in half days so that no sum is ever a float.
+/** Half days in one day. */
+export const DAY_HALVES = 2;
+
+/** Half days an absence takes: a whole day 2, a half day 1. @param {{ half?: boolean }} a */
+export const absenceHalves = (a) => (a.half ? 1 : DAY_HALVES);
+
+/** Half days these absences take together (may exceed DAY_HALVES on a day over-full from sync). @param {{ half?: boolean }[]} absences */
+export const halvesTaken = (absences) => absences.reduce((s, a) => s + absenceHalves(a), 0);
+
 /**
- * Credit per day. Two absences on one day (written on two devices at once) never credit more than
- * the larger of them.
- * @param {{ day: string, half?: boolean }[]} absences @param {number} weekHours @returns {Map<string, number>}
+ * May an absence go on a day? The one rule for the dialog, the store and the import.
+ * `others`: the day's other live absences (the store passes its own only; the app layer adds the
+ * calendar's holidays through absenceRoomOn).
+ * `before`: the half days this same absence already has on that day (an edit that stays on its day;
+ * 0 for a new one or one moved here). An edit may keep or lower its share even on a day that holds more
+ * than a day (two devices offline, or an old app version), never raise it beyond what is free.
+ * @param {{ half?: boolean }[]} others @param {boolean} half the absence wanted @param {number} [before]
+ * @returns {null | 'absence_full' | 'absence_half_only'} null: it fits; otherwise why not
  */
-export function creditByDay(absences, weekHours) {
-  /** @type {Map<string, number>} */
+export function absenceRoom(others, half, before = 0) {
+  const want = half ? 1 : DAY_HALVES;
+  const free = DAY_HALVES - halvesTaken(others);
+  if (want <= free || (before > 0 && want <= before)) return null;
+  return free >= 1 ? 'absence_half_only' : 'absence_full';
+}
+
+/**
+ * absenceRoom() with the holiday calendar's days of that day counted as taken room: a whole calendar
+ * holiday leaves no room for an own absence, a half one room for one half. Only the app layer knows the
+ * calendar (loaded lazily); the store checks without it, so records from sync or from a device without
+ * the calendar loaded are never refused. An absence that already sits on such a day may stay (`before`).
+ * @param {{ half?: boolean }[]} own the day's other own absences @param {{ half?: boolean }[]} calendar the calendar's days of that day
+ * @param {boolean} half @param {number} [before]
+ * @returns {null | 'absence_full' | 'absence_half_only' | 'absence_cal'} 'absence_cal': the calendar alone fills the day
+ */
+export function absenceRoomOn(own, calendar, half, before = 0) {
+  const why = absenceRoom([...own, ...calendar], half, before);
+  return why && halvesTaken(calendar) >= DAY_HALVES ? 'absence_cal' : why;
+}
+
+/**
+ * The half days each absence of one day counts for, never more than a day in all. A day that holds
+ * more (written on two devices at once, or by an old app version) gives its day in a fixed order: the
+ * calendar's holidays, then own holidays (both lower the target), then whole before half, then by id,
+ * so that every device counts the same. The rest counts nothing until it is deleted.
+ * @template {{ id?: string, half?: boolean, cal?: boolean, type?: string }} A @param {A[]} absences of one day
+ * @returns {Map<A, number>} absence → half days it counts (0, 1 or 2)
+ */
+export function countedHalves(absences) {
+  const rank = (/** @type {A} */ a) => (a.cal ? 0 : absenceType(a.type) === 'holiday' ? 1 : 2);
+  const order = [...absences].sort((a, b) => rank(a) - rank(b) || absenceHalves(b) - absenceHalves(a) || String(a.id ?? '').localeCompare(String(b.id ?? '')));
+  /** @type {Map<A, number>} */
+  const out = new Map();
+  let left = DAY_HALVES;
+  for (const a of order) {
+    const n = Math.min(absenceHalves(a), left);
+    out.set(a, n);
+    left -= n;
+  }
+  return out;
+}
+
+/** Credit of an absence that counts `halves` half days (countedHalves). @param {{ day: string, type?: string }} a @param {number} halves @param {number} weekHours */
+export const countedCredit = (a, halves, weekHours) => (halves > 0 ? absenceCredit({ day: a.day, type: a.type, half: halves < DAY_HALVES }, weekHours) : 0);
+
+/** The absences grouped by their day (invalid days left out). @template {{ day: string }} A @param {A[]} absences @returns {Map<string, A[]>} */
+function byDayKey(absences) {
+  /** @type {Map<string, A[]>} */
   const out = new Map();
   for (const a of absences) {
-    const c = absenceCredit(a, weekHours);
     if (!isDayKey(a.day)) continue;
-    out.set(a.day, Math.max(out.get(a.day) || 0, c));
+    const list = out.get(a.day);
+    if (list) list.push(a);
+    else out.set(a.day, [a]);
+  }
+  return out;
+}
+
+/**
+ * The credit each absence counts for (the export's rows): its countedHalves share of its day, so that
+ * the rows of a day over-full from sync add up to that day's credit.
+ * @template {{ day: string, half?: boolean, type?: string, cal?: boolean, id?: string }} A @param {A[]} absences @param {number} weekHours
+ * @returns {Map<A, number>}
+ */
+export function creditOfEach(absences, weekHours) {
+  /** @type {Map<A, number>} */
+  const out = new Map();
+  for (const list of byDayKey(absences).values()) for (const [a, n] of countedHalves(list)) out.set(a, countedCredit(a, n, weekHours));
+  return out;
+}
+
+/**
+ * Credit per day: the sum of the day's absences, at most one day's target (two halves of vacation are a
+ * whole day; a day over-full from sync never credits more than a day, see countedHalves). Only the
+ * holidays' part with `onlyHolidays` (offByDay).
+ * @param {{ day: string, half?: boolean, type?: string, cal?: boolean, id?: string }[]} absences @param {number} weekHours
+ * @param {boolean} [onlyHolidays] @returns {Map<string, number>}
+ */
+export function creditByDay(absences, weekHours, onlyHolidays = false) {
+  /** @type {Map<string, number>} */
+  const out = new Map();
+  for (const [day, list] of byDayKey(absences)) {
+    const full = absenceCredit({ day }, weekHours);
+    let sum = 0;
+    for (const [a, n] of countedHalves(list)) if (!onlyHolidays || isHoliday(a)) sum += countedCredit(a, n, weekHours);
+    out.set(day, Math.min(sum, full));
   }
   return out;
 }
@@ -628,7 +724,8 @@ export const isHoliday = (a) => !!a.cal || absenceType(a.type) === 'holiday';
 
 /** Per day, the part of the target a holiday takes off (ms). @param {Absence[] | any[]} absences @param {number} weekHours */
 export function offByDay(absences, weekHours) {
-  return creditByDay(absences.filter(isHoliday), weekHours);
+  // All of the day's absences share its one day (countedHalves); only the holidays' part lowers the target.
+  return creditByDay(absences, weekHours, true);
 }
 
 /**

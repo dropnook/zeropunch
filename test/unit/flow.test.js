@@ -2,7 +2,7 @@
 // wires them (read as text: app.js needs the whole page to run).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab } from '../../public/js/flow.js';
+import { reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom } from '../../public/js/flow.js';
 import * as api from '../../public/js/api.js';
 
 const app = readFileSync(new URL('../../public/js/app.js', import.meta.url), 'utf8');
@@ -154,5 +154,24 @@ describe('account deletion (app.js)', () => {
     expect(app).not.toMatch(/api\.deleteAccount\(\)/);
     // «log out everywhere» is unchanged
     expect(app).toMatch(/await \(all \? api\.logoutAll\(\) : api\.logout\(\)\);/);
+  });
+});
+
+describe('one punch per minute (punch button)', () => {
+  const at = (/** @type {string} */ iso) => Date.parse(iso);
+  it('rests until the next minute after a punch, then lets the next one through', () => {
+    const list = [{ ts: at('2026-11-28T19:32:05Z') }];
+    expect(nextPunchFrom(list, at('2026-11-28T19:32:47Z'))).toBe(at('2026-11-28T19:33:00Z'));
+    expect(nextPunchFrom(list, at('2026-11-28T19:33:00Z'))).toBe(0);
+    expect(nextPunchFrom(list, at('2026-11-28T19:40:00Z'))).toBe(0);
+  });
+  it('the first punch is always free; a punch dated in the future (wrong clock) does not block', () => {
+    expect(nextPunchFrom([], at('2026-11-28T19:32:00Z'))).toBe(0);
+    expect(nextPunchFrom([{ ts: at('2026-11-28T19:32:30Z') }], at('2026-11-28T19:32:10Z'))).toBe(0);
+  });
+  it('the app checks it on the button and in the punch itself', () => {
+    const app = readFileSync(new URL('../../public/js/app.js', import.meta.url), 'utf8');
+    expect(app).toMatch(/btn\.disabled = full \|\| btn\.dataset\.cooldown === '1' \|\| waitFrom > 0/);
+    expect(app).toMatch(/if \(nextPunchFrom\(state\.store\.list\(\), Date\.now\(\)\)\) return false/);
   });
 });

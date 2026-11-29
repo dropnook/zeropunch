@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { dayBlocks, deletePunch, deleteDay, withoutWeekendHolidays, aheadUntil, aheadMode, filterDays, listFilter, breakNeeded, breakRule, parsePause, encodePause, ruleText } from '../../public/js/listview.js';
+import { dayBlocks, deletePunch, deleteDay, deleteAbsence, ASK_KEYS, askBeforeDelete, withoutWeekendHolidays, aheadUntil, aheadMode, filterDays, listFilter, breakNeeded, breakRule, parsePause, encodePause, ruleText } from '../../public/js/listview.js';
 import { buildDays, zonedToEpoch, withAbsences } from '../../public/js/time.js';
 import { setLang } from '../../public/js/i18n.js';
 
@@ -186,6 +186,43 @@ describe('list: delete goes through the confirmation', () => {
     const store = { remove: async () => { throw new Error('too_old'); } };
     expect(await deletePunch(store, entries[0], 'x', ui)).toBe(false);
     expect(log.toasts).toEqual(['error']);
+  });
+});
+
+describe('the switches «ask before deleting» (this device only)', () => {
+  const fakes = () => {
+    const log = { confirm: 0, removed: [], toasts: [] };
+    return { log, store: { remove: async (id) => void log.removed.push(id) }, ui: (ask) => ({ confirm: async () => (log.confirm++, false), toast: (m) => log.toasts.push(m), message: () => 'error', ask }) };
+  };
+
+  it('both are ON by default: nothing stored, unknown values and blocked storage ask', () => {
+    expect(askBeforeDelete(null)).toBe(true);
+    expect(askBeforeDelete(undefined)).toBe(true);
+    expect(askBeforeDelete('1')).toBe(true);
+    expect(askBeforeDelete('yes')).toBe(true);
+    expect(askBeforeDelete('0')).toBe(false);
+    expect(ASK_KEYS).toEqual({ single: 'zeropunch-ask-single', day: 'zeropunch-ask-day' });
+  });
+
+  it('on (or left out): the question comes first; cancelled, nothing goes', async () => {
+    const f = fakes();
+    expect(await deletePunch(f.store, entries[0], 'x', f.ui(true))).toBe(false);
+    expect(await deleteDay(f.store, entries, 'x', f.ui(undefined))).toBe(0);
+    expect(await deleteAbsence(f.store, { id: 'v', type: 'vacation' }, 'x', f.ui(true))).toBe(false);
+    expect(f.log.confirm).toBe(3);
+    expect(f.log.removed).toEqual([]);
+  });
+
+  it('off: deleted at once, without a question, and the toast still says what went', async () => {
+    setLang('en');
+    const f = fakes();
+    expect(await deletePunch(f.store, entries[1], 'Mon 23 Nov', f.ui(false))).toBe(true);
+    expect(await deleteDay(f.store, entries, 'Mon 23 Nov', f.ui(false))).toBe(3);
+    expect(await deleteAbsence(f.store, { id: 'v', type: 'vacation' }, 'Mon 23 Nov', f.ui(false))).toBe(true);
+    expect(f.log.confirm).toBe(0);
+    expect(f.log.removed).toEqual(['b', 'a', 'b', 'c', 'v']);
+    expect(f.log.toasts).toHaveLength(3);
+    expect(f.log.toasts[0]).toBe('Punch 12:01 deleted.');
   });
 });
 

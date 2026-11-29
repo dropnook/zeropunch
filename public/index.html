@@ -217,21 +217,27 @@
         <button class="btn small" type="button" data-goto="nerd-heat" data-i18n="nerd_g_heat"></button>
         <button class="btn small" type="button" data-goto="nerd-tech" data-i18n="nerd_g_tech"></button>
         <button class="btn small" type="button" data-goto="nerd-export" data-i18n="nerd_g_export"></button>
+        <button class="btn small" type="button" data-goto="nerd-import" data-i18n="nerd_g_import"></button>
       </nav>
       <div id="o-nerd" class="stack"></div>
     </section>
 
     <section id="v-settings" class="view main" hidden>
       <div class="stack">
-        <!-- Jump buttons to the groups below (js/app.js, data-goto; no #hash: the hash is the app's) -->
+        <!-- Jump buttons to the sections below (js/app.js, data-goto; no #hash: the hash is the app's) -->
         <nav class="set-nav" data-i18n-aria="set_nav_aria">
-          <button class="btn small" type="button" data-goto="set-look" data-i18n="set_g_look"></button>
-          <button class="btn small" type="button" data-goto="set-badge" data-i18n="set_g_badge"></button>
-          <button class="btn small" type="button" data-goto="set-app" data-i18n="set_g_app"></button>
-          <button class="btn small" type="button" data-goto="set-punch" data-i18n="set_g_punch"></button>
-          <button class="btn small" type="button" data-goto="set-time" data-i18n="set_g_time"></button>
-          <button class="btn small" type="button" data-goto="set-data" data-i18n="set_g_data"></button>
-          <button class="btn small" type="button" data-goto="set-account" data-i18n="set_g_account"></button>
+          <button class="btn small" type="button" data-goto="set-look" data-i18n="set_j_button"></button>
+          <button class="btn small" type="button" data-goto="h-color" data-i18n="set_j_look"></button>
+          <button class="btn small" type="button" data-goto="h-fx" data-i18n="set_j_fx"></button>
+          <button class="btn small" type="button" data-goto="set-badge" data-i18n="set_j_badge"></button>
+          <button class="btn small" type="button" data-goto="set-app" data-i18n="set_j_app"></button>
+          <button class="btn small" type="button" data-goto="set-punch" data-i18n="set_j_punch"></button>
+          <button class="btn small" type="button" data-goto="set-time" data-i18n="set_j_time"></button>
+          <button class="btn small" type="button" data-goto="set-data" data-i18n="set_j_retention"></button>
+          <button class="btn small" type="button" data-goto="h-nerd" data-i18n="set_j_nerd"></button>
+          <button class="btn small" type="button" data-goto="h-privacy" data-i18n="set_j_privacy"></button>
+          <button class="btn small" type="button" data-goto="set-account" data-i18n="set_j_account"></button>
+          <button class="btn small" type="button" data-goto="h-devices" data-i18n="set_j_devices"></button>
         </nav>
         <section class="set-group stack" id="set-look">
           <h2 id="h-button" data-i18n="h_button"></h2>
@@ -264,6 +270,18 @@
           </div>
           <p class="hint" data-i18n="size_hint"></p>
 
+          <h2 id="h-lang" data-i18n="h_language"></h2>
+          <select id="s-lang" aria-labelledby="h-lang">
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+
+          <h2 id="h-delete" data-i18n="h_delete"></h2>
+          <!-- Kept on this device (js/app.js savedAsk); off: the bin deletes at once -->
+          <label class="check"><input type="checkbox" role="switch" id="c-ask-single"> <span data-i18n="ask_single"></span></label>
+          <label class="check"><input type="checkbox" role="switch" id="c-ask-day"> <span data-i18n="ask_day"></span></label>
+          <p class="hint" data-i18n="device_only_hint"></p>
+
           <h2 id="h-fx" data-i18n="h_fx"></h2>
           <p class="hint" data-i18n="fx_hint"></p>
           <!-- The chosen animation plays here once; then its still stays (js/app.js showFx) -->
@@ -272,15 +290,6 @@
           <div class="fx-groups" id="fx-choices" role="radiogroup" aria-labelledby="h-fx"></div>
           <p class="hint" id="o-fx-reduced" data-i18n="fx_reduced" hidden></p>
 
-          <h2 id="h-lang" data-i18n="h_language"></h2>
-          <select id="s-lang" aria-labelledby="h-lang">
-            <option value="en">English</option>
-            <option value="de">Deutsch</option>
-          </select>
-
-          <h2 data-i18n="h_nerd"></h2>
-          <label class="check"><input type="checkbox" role="switch" id="c-nerd"> <span data-i18n="nerd_check"></span></label>
-          <p class="hint" data-i18n="nerd_hint"></p>
         </section>
 
         <section class="set-group stack" id="set-badge">
@@ -419,18 +428,16 @@
         </section>
 
         <section class="set-group stack" id="set-data">
-          <h2 data-i18n="h_retention"></h2>
+          <h2 id="h-retention" data-i18n="h_retention"></h2>
           <p class="hint" data-i18n="retention_note"></p>
           <p class="hint" data-i18n="idle_note"></p>
+          <p class="hint" data-i18n="export_where"></p>
 
-          <h2 data-i18n="h_export"></h2>
-          <p class="hint" data-i18n="export_hint"></p>
-          <div class="row-buttons">
-            <button class="btn" type="button" id="b-csv">CSV</button>
-            <button class="btn" type="button" id="b-json">JSON</button>
-          </div>
+          <h2 id="h-nerd" data-i18n="h_nerd"></h2>
+          <label class="check"><input type="checkbox" role="switch" id="c-nerd"> <span data-i18n="nerd_check"></span></label>
+          <p class="hint" data-i18n="nerd_hint"></p>
 
-          <h2 data-i18n="h_privacy"></h2>
+          <h2 id="h-privacy" data-i18n="h_privacy"></h2>
           <p class="hint" data-i18n="privacy_text"></p>
           <p class="hint"><span data-i18n="about_license"></span> · <a href="/about" rel="noopener" data-i18n="about_site"></a> · <a id="a-source" rel="noopener" data-i18n="source_link"></a></p>
           <p class="hint small" id="o-about"></p>
@@ -459,7 +466,7 @@
             <button class="btn" type="submit" data-i18n="h_pass"></button>
           </form>
 
-          <h2 data-i18n="h_devices"></h2>
+          <h2 id="h-devices" data-i18n="h_devices"></h2>
           <button class="btn" type="button" id="b-logout" data-i18n="logout"></button>
           <button class="btn" type="button" id="b-logout-all" data-i18n="logout_all"></button>
           <p class="hint" data-i18n="logout_hint"></p>

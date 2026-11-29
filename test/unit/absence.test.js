@@ -204,15 +204,15 @@ describe('week and month sheets', () => {
 });
 
 describe('list rows of an absence', () => {
-  it('label with «half day», the credited time and one delete control (EN and DE)', () => {
+  it('label with «half day», the credited time, an edit and a delete control (EN and DE)', () => {
     setLang('en');
     const d = withAbsences([], [abs('2026-11-24', { type: 'sick', half: true, note: 'Arzt' })], 42)[0];
     const [r] = absenceRows(d, 42);
     expect(r).toMatchObject({ label: 'Sick · half day', credit: 4.2 * H, note: 'Arzt' });
-    expect(r.controls).toEqual([{ kind: 'delete', aria: 'Delete Sick · half day' }]);
+    expect(r.controls).toEqual([{ kind: 'edit', aria: 'Edit Sick · half day' }, { kind: 'delete', aria: 'Delete Sick · half day' }]);
     setLang('de');
     expect(absenceLabel({ type: 'holiday' })).toBe('Feiertag');
-    expect(absenceRows(d, 42)[0].controls[0].aria).toBe('Krank · halber Tag löschen');
+    expect(absenceRows(d, 42)[0].controls.map((c) => c.aria)).toEqual(['Krank · halber Tag bearbeiten', 'Krank · halber Tag löschen']);
   });
 
   it('delete asks first, naming day and kind', async () => {
@@ -359,16 +359,19 @@ describe('absences in the store', () => {
     expect(st.absences().map((a) => a.id)).toEqual([abs.id]);
   });
 
-  it('one absence per day; an absence takes one of the day\'s 12 places', async () => {
+  it('a day of absences per day; each absence takes one of the day\'s 12 places', async () => {
     const clock = { now: at(2026, 11, 24, 20) };
     const server = fakeServer(clock);
     const st = device(clock, server);
     await st.sync();
     await st.addAbsence({ day: '2026-11-24', type: 'sick', half: true });
-    await expect(st.addAbsence({ day: '2026-11-24', type: 'vacation' })).rejects.toThrow('absence_exists');
+    await expect(st.addAbsence({ day: '2026-11-24', type: 'vacation' })).rejects.toThrow('absence_half_only');
     for (let i = 0; i < MAX_PER_DAY - 1; i++) await st.write(newId(), { ts: at(2026, 11, 24, 6) + i * 60_000, tz: TZ, note: '', del: false });
     expect(st.todayFull()).toBe(true);
     await expect(st.punch()).rejects.toThrow('day_full_abs');
+    await st.punch().catch((e) => expect(e).toMatchObject({ absences: 1, punches: MAX_PER_DAY - 1 }));
+    // the second half day fits the rule but finds no place of the 12
+    await expect(st.addAbsence({ day: '2026-11-24', type: 'vacation', half: true })).rejects.toThrow('no_room');
     expect(st.countDay('2026-11-24')).toBe(MAX_PER_DAY - 1);
     // a day with 12 punches has no room for an absence
     for (let i = 0; i < MAX_PER_DAY; i++) await st.write(newId(), { ts: at(2026, 11, 23, 6) + i * 60_000, tz: TZ, note: '', del: false });

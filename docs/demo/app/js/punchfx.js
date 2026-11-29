@@ -38,8 +38,7 @@ const FX = {
   // film homages (may run up to 3 s: some show a line to read)
   hud: { d: 2400, hit: 0.34, buzz: [10, 50, 10], shake: false },
   top: { d: 2800, hit: 0.27, buzz: [14], shake: false },
-  rain: { d: 1800, hit: 0.48, buzz: [12], shake: false },
-  ripple: { d: 2800, hit: 0.17, buzz: [24, 380, 30] },
+  rain: { d: 2500, hit: 0.52, buzz: [12], shake: false },
   fuse: { d: 2800, hit: 0.6, buzz: [10, 40, 24] },
   station: { d: 2600, hit: 0.3, buzz: [12], shake: false },
   grid: { d: 1600, hit: 0.6, buzz: [12], shake: false },

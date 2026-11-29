@@ -30,9 +30,9 @@ afterEach(() => {
 });
 
 describe('punch animations: the list', () => {
-  it('the core lists twenty-six animations, the same as the setting, each 600–1100 ms (film homages up to 3000 ms) with its impact inside', async () => {
+  it('the core lists twenty-five animations, the same as the setting, each 600–1100 ms (film homages up to 3000 ms) with its impact inside', async () => {
     const { NAMES, DURATION, IMPACT, BUZZ } = await import('../../public/js/punchfx.js');
-    expect(NAMES).toHaveLength(26);
+    expect(NAMES).toHaveLength(25);
     expect([...NAMES]).toEqual([...FX_NAMES]);
     expect(NAMES.at(-1)).toBe('answer'); // the newest idea is last
     for (const n of NAMES) {

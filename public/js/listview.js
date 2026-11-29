@@ -2,7 +2,7 @@
 // confirmation. Pure enough to test in Node (test/unit/listview.test.js); app.js turns it into elements.
 
 import { t, tn, getLang } from './i18n.js';
-import { timeOfDay, absenceType, absenceCredit, weekday, addDays, isHoliday, formatDur, DEFAULT_TZ } from './time.js';
+import { timeOfDay, absenceType, absenceCredit, countedHalves, countedCredit, DAY_HALVES, weekday, addDays, isHoliday, formatDur, DEFAULT_TZ } from './time.js';
 
 /**
  * @typedef {{ kind: 'edit' | 'delete', aria: string }} Control
@@ -212,45 +212,75 @@ export function filterDays(days, filter, rule = BREAK_RULES.ch) {
 }
 
 /**
- * The absence rows of a day (usually one): label, the credited time and a delete control. A day of the
- * holiday calendar is marked as such and has no delete control (it is no record: the settings choose it).
+ * The absence rows of a day (one, or two half days): label, the credited time, an edit and a delete
+ * control. A day of the holiday calendar is marked as such and has no controls (it is no record: the
+ * settings choose it). A day over-full from sync counts one day in all (countedHalves): the surplus
+ * row shows 0:00 until it is deleted.
  * @param {import('./time.js').Day} d @param {number} weekHours @returns {AbsenceRow[]}
  */
 export function absenceRows(d, weekHours) {
-  return (d.absences || []).map((a) => {
+  const list = d.absences || [];
+  const counted = countedHalves(list);
+  const dayTarget = absenceCredit({ day: d.day }, weekHours);
+  // The day's target left for time off in lieu to take from: what work and the other absences do not cover.
+  let open = Math.max(0, dayTarget - (d.sum || 0) - (d.credit || 0));
+  // Holidays show the target that is left after all of the day's holidays (24 Dec: «Target 4:12»).
+  const off = list.filter(isHoliday).reduce((s, a) => s + countedCredit(a, counted.get(a) || 0, weekHours), 0);
+  return list.map((a) => {
     const label = absenceLabel(a);
     const cal = !!a.cal;
     /** @type {Control[]} */
-    const controls = cal ? [] : [{ kind: 'delete', aria: t('delete_absence_aria', { what: label }) }];
-    const credit = absenceCredit(a, weekHours);
-    const dayTarget = absenceCredit({ day: a.day }, weekHours);
+    const controls = cal
+      ? []
+      : [
+        { kind: 'edit', aria: t('edit_absence_aria', { what: label }) },
+        { kind: 'delete', aria: t('delete_absence_aria', { what: label }) },
+      ];
+    const halves = counted.get(a) || 0;
+    const credit = countedCredit(a, halves, weekHours);
     /** @type {string} */
     let shown;
     if (isHoliday(a)) {
       // A holiday shows the day's target that is left (25 Dec: «Target 0:00», 24 Dec: «Target 4:12»).
-      shown = t('target_left', { dur: formatDur(dayTarget - credit) });
+      shown = t('target_left', { dur: formatDur(Math.max(0, dayTarget - Math.min(off, dayTarget))) });
     } else if (absenceType(a.type) === 'comp') {
       // Time off in lieu: what it takes from the balance, the target not worked, at most its share of
-      // the day (a whole day −8:24; with 2 h worked −6:24; a half day at most −4:12).
-      const share = a.half ? Math.round(dayTarget / 2) : dayTarget;
-      const taken = Math.max(0, Math.min(share, dayTarget - (d.sum || 0)));
+      // the day (a whole day −8:24; with 2 h worked −6:24; a half day at most −4:12; next to half a day
+      // of vacation −4:12). Two of them share what is open.
+      const share = halves >= DAY_HALVES ? dayTarget : halves ? Math.round(dayTarget / 2) : 0;
+      const taken = Math.min(share, open);
+      open -= taken;
       shown = taken ? `−${formatDur(taken)}` : formatDur(0);
     } else shown = formatDur(credit); // vacation, sick, other: the time it credits
     return { absence: a, label, credit, shown, note: a.note || '', cal, controls };
   });
 }
 
+// ------------------------------------------------------------ ask before deleting (this device only)
+
+/** The two switches «ask before deleting», kept in localStorage: one entry (a punch or an absence), a whole day. */
+export const ASK_KEYS = /** @type {const} */ ({ single: 'zeropunch-ask-single', day: 'zeropunch-ask-day' });
+
 /**
- * Delete an absence from the list: ask first (naming day and kind), then write its tombstone, then tell.
+ * Ask before deleting? A stored value as the switch's state: only '0' turns it off, so nothing stored,
+ * anything unknown or blocked storage (null) keep today's behaviour: ask.
+ * @param {unknown} v @returns {boolean}
+ */
+export const askBeforeDelete = (v) => v !== '0';
+
+/**
+ * Delete an absence from the list: ask first (naming day and kind) unless switched off, then write its
+ * tombstone, then tell (also without asking, so people see what happened).
  * @param {{ remove: (id: string) => Promise<any> }} store
  * @param {{ id: string, type: string, half?: boolean }} absence
  * @param {string} dayText the day as shown to people
- * @param {{ confirm: (title: string, text: string, opt: { ok: string }) => Promise<boolean>, toast: (msg: string) => void, message: (e: any) => string }} ui
+ * @param {{ confirm: (title: string, text: string, opt: { ok: string }) => Promise<boolean>, toast: (msg: string) => void, message: (e: any) => string, ask?: boolean }} ui
+ *   `ask`: false deletes at once (the switch in the settings, askBeforeDelete); left out it asks
  * @returns {Promise<boolean>} deleted
  */
 export async function deleteAbsence(store, absence, dayText, ui) {
   const what = absenceLabel(absence);
-  const ok = await ui.confirm(t('delete_absence_title'), t('delete_absence_text', { what, day: dayText }), { ok: t('delete') });
+  const ok = ui.ask === false || (await ui.confirm(t('delete_absence_title'), t('delete_absence_text', { what, day: dayText }), { ok: t('delete') }));
   if (!ok) return false;
   try {
     await store.remove(absence.id);
@@ -293,16 +323,18 @@ export function dayBlocks(d) {
 }
 
 /**
- * Delete one punch from the list: ask first (naming day and time), then write the tombstone, then tell.
+ * Delete one punch from the list: ask first (naming day and time) unless switched off, then write the
+ * tombstone, then tell.
  * @param {{ remove: (id: string) => Promise<any> }} store
  * @param {{ id: string, ts: number, tz?: string }} entry
  * @param {string} dayText the day as shown to people, e.g. «Mon 23 Nov»
- * @param {{ confirm: (title: string, text: string, opt: { ok: string }) => Promise<boolean>, toast: (msg: string) => void, message: (e: any) => string }} ui
+ * @param {{ confirm: (title: string, text: string, opt: { ok: string }) => Promise<boolean>, toast: (msg: string) => void, message: (e: any) => string, ask?: boolean }} ui
+ *   `ask`: false deletes at once (the switch in the settings, askBeforeDelete); left out it asks
  * @returns {Promise<boolean>} deleted
  */
 export async function deletePunch(store, entry, dayText, ui) {
   const time = timeOfDay(entry.ts, entry.tz || DEFAULT_TZ);
-  const ok = await ui.confirm(t('delete_punch_title'), t('delete_punch_text', { time, day: dayText }), { ok: t('delete') });
+  const ok = ui.ask === false || (await ui.confirm(t('delete_punch_title'), t('delete_punch_text', { time, day: dayText }), { ok: t('delete') }));
   if (!ok) return false;
   try {
     await store.remove(entry.id);
@@ -315,17 +347,18 @@ export async function deletePunch(store, entry, dayText, ui) {
 }
 
 /**
- * Delete all punches of one day from the list: ask once (naming the day and the number), then write
- * the tombstones one after the other, then tell how many went.
+ * Delete all punches of one day from the list: ask once (naming the day and the number) unless switched
+ * off, then write the tombstones one after the other, then tell how many went.
  * @param {{ remove: (id: string) => Promise<any> }} store
  * @param {{ id: string }[]} punches the day's punches
  * @param {string} dayText the day as shown to people
- * @param {{ confirm: (title: string, text: string, opt: { ok: string }) => Promise<boolean>, toast: (msg: string) => void, message: (e: any) => string }} ui
+ * @param {{ confirm: (title: string, text: string, opt: { ok: string }) => Promise<boolean>, toast: (msg: string) => void, message: (e: any) => string, ask?: boolean }} ui
+ *   `ask`: false deletes at once (the switch in the settings, askBeforeDelete); left out it asks
  * @returns {Promise<number>} how many were deleted
  */
 export async function deleteDay(store, punches, dayText, ui) {
   if (!punches.length) return 0;
-  const ok = await ui.confirm(t('delete_day_title'), tn('delete_day_text', punches.length, { day: dayText }), { ok: t('delete') });
+  const ok = ui.ask === false || (await ui.confirm(t('delete_day_title'), tn('delete_day_text', punches.length, { day: dayText }), { ok: t('delete') }));
   if (!ok) return 0;
   let done = 0;
   try {

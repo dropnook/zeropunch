@@ -36,11 +36,11 @@ import {
   isExpired,
   ABSENCE_AHEAD_DAYS,
 } from './store.js';
-import { deleteAccountWith, isWrongAuth, reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab } from './flow.js';
+import { deleteAccountWith, isWrongAuth, reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom } from './flow.js';
 import { createFxRunner } from './fx.js';
 import { createTabLink } from './tabs.js';
 import { handleAccountGone } from './gone.js';
-import { dayBlocks, deletePunch, deleteDay, absenceRows, absenceLabel, deleteAbsence, withoutWeekendHolidays, aheadUntil, aheadMode, filterDays, listFilter, breakRule, ruleText, parsePause, encodePause } from './listview.js';
+import { dayBlocks, deletePunch, deleteDay, absenceRows, absenceLabel, deleteAbsence, ASK_KEYS, askBeforeDelete, withoutWeekendHolidays, aheadUntil, aheadMode, filterDays, listFilter, breakRule, ruleText, parsePause, encodePause } from './listview.js';
 import { periodOptions, renderSheet } from './sheet.js';
 import { createWheel } from './wheel.js';
 import { solve } from './pow.js';
@@ -60,7 +60,7 @@ import {
   SETTINGS_ID,
 } from './crypto.js';
 import { nerdStats, sickRate, toMin, presenceMatrix, dayBalances, breakMatrix, monthBalances } from './stats.js';
-import { readCsv, planImport } from './importcsv.js';
+import { readCsv, planImport, planAbsences } from './importcsv.js';
 import {
   buildDays,
   dayView,
@@ -97,9 +97,14 @@ import {
   isDayKey,
   absenceDays,
   daysBetween,
+  absenceRoomOn,
+  absenceHalves,
+  creditOfEach,
+  halvesTaken,
+  DAY_HALVES,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.28-4';
+export const APP_VERSION = '2026.11.29';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -115,6 +120,7 @@ const state = {
   // The nerd view's network info, asked for on a tap (api.netInfo); kept for the session only.
   net: /** @type {any} */ (null),
   /** @type {any} */ editing: null,
+  /** @type {any} the absence the absence dialog changes (null: it adds new ones) */ absEditing: null,
   timersStarted: false,
   /** Session expired while the app was open: log in again with the known username. */
   reauth: false,
@@ -279,6 +285,16 @@ function calendarDays(st, from, to) {
 }
 
 /**
+ * calendarDays(), but waits for holidays.js first: a check of room must not miss a holiday only
+ * because the calendar has not arrived yet (offline and not cached: none, the store's rule still holds).
+ * @param {Store} st @param {string} from @param {string} to @returns {Promise<any[]>}
+ */
+async function calendarDaysLoaded(st, from, to) {
+  if (st.settings.holidays && !holidayMod) await loadHolidays();
+  return calendarDays(st, from, to);
+}
+
+/**
  * The absences of the list, the charts and the exports: the stored ones plus the calendar's days from
  * the first day with a punch or an absence (a holiday before it would move the start of the balance;
  * never before the retention bound) up to ABSENCE_AHEAD_DAYS ahead, like a planned absence. A holiday
@@ -350,13 +366,15 @@ function message(e) {
     if (e.status === 403) return e.body?.error === 'https_required' ? t('err_https') : t('err_403');
     if (e.status >= 500) return t('err_500');
   }
-  if (e?.message === 'day_full_abs') return t('day_full_abs', { n: MAX_PER_DAY - 1 });
+  if (e?.message === 'day_full_abs') return dayFullAbs(Number(e.absences) || 1, Number(e.punches) || 0);
   const known = {
     too_old: 'err_too_old',
     day_full: 'err_day_full',
     too_long: 'err_note',
     passphrase_short: 'err_min',
-    absence_exists: 'err_absence_exists',
+    absence_full: 'err_absence_full',
+    absence_half_only: 'err_absence_half_only',
+    absence_cal: 'err_absence_cal',
     no_room: 'err_no_room',
     bad_day: 'err_date',
     too_far: 'err_abs_future',
@@ -365,6 +383,9 @@ function message(e) {
   if (key) return t(key, { n: key === 'err_abs_future' ? ABSENCE_AHEAD_DAYS : MIN_PASSPHRASE });
   return t('err_generic');
 }
+
+/** «2 absences and 10 punches on this day – the daily maximum.» @param {number} k absences @param {number} n punches */
+const dayFullAbs = (k, n) => tn('day_full_abs', k, { k, n });
 
 /** @param {string} key "YYYY-MM-DD" */
 function shortDate(key) {
@@ -882,15 +903,21 @@ function renderStart() {
   if (btn.textContent !== label) btn.textContent = label;
   btn.classList.toggle('long', labelKey !== 'punch');
   const full = st.todayFull();
-  btn.disabled = full || btn.dataset.cooldown === '1';
+  // One punch per minute: the button rests until the next one (the clock redraws every second).
+  const waitFrom = full ? 0 : nextPunchFrom(st.list(), now);
+  btn.disabled = full || btn.dataset.cooldown === '1' || waitFrom > 0;
   const df = $('#o-dayfull');
-  const fullText = () => (st.absencesOn(cur.today).length ? t('day_full_abs', { n: MAX_PER_DAY - 1 }) : t('day_full'));
-  df.textContent = full ? fullText() : st.dailyLimited ? t('daily_wait') : '';
-  df.hidden = !full && !st.dailyLimited;
+  const fullText = () => {
+    const k = st.absencesOn(cur.today).length;
+    return k ? dayFullAbs(k, st.countDay(cur.today)) : t('day_full');
+  };
+  df.textContent = full ? fullText() : waitFrom ? t('next_punch_from', { time: timeOfDay(waitFrom, tz) }) : st.dailyLimited ? t('daily_wait') : '';
+  df.hidden = !full && !st.dailyLimited && !waitFrom;
   const warn = $('#o-openday');
   // Only the last working day up to yesterday (a Monday covers the Friday; holidays and whole-day
   // absences are skipped); older open days are marked in the list only.
-  const offWhole = (/** @type {string} */ day) => [...st.absencesOn(day), ...calendarDays(st, day, day)].some((a) => !a.half);
+  // A whole day off: one whole absence or two halves (also half a holiday and half a day of vacation).
+  const offWhole = (/** @type {string} */ day) => halvesTaken([...st.absencesOn(day), ...calendarDays(st, day, day)]) >= DAY_HALVES;
   const open = openDaysToWarn(cur.openDays, cur.today, offWhole);
   if (open.length) {
     const last = open[open.length - 1];
@@ -975,6 +1002,7 @@ function renderDayView(st, now, tz) {
 async function doPunch() {
   const btn = /** @type {HTMLButtonElement} */ ($('#b-punch'));
   if (!state.store || btn.disabled) return false;
+  if (nextPunchFrom(state.store.list(), Date.now())) return false; // one punch per minute
   btn.disabled = true;
   btn.dataset.cooldown = '1';
   try {
@@ -1373,7 +1401,7 @@ function renderDay(d, weekHours, notes = []) {
           type: 'button',
           'aria-label': t('delete_day_aria', { day: shortDate(d.day) }),
           title: t('delete_day_aria', { day: shortDate(d.day) }),
-          onclick: () => state.store && deleteDay(state.store, d.punches, longDate(d.day), { confirm: confirmDialog, toast, message }),
+          onclick: () => state.store && deleteDay(state.store, d.punches, longDate(d.day), { confirm: confirmDialog, toast, message, ask: savedAsk('day') }),
         },
         icon('delete'),
       )
@@ -1390,7 +1418,8 @@ function renderDay(d, weekHours, notes = []) {
  * @param {import('./listview.js').AbsenceRow} r @param {string} day
  */
 function renderAbsence(r, day) {
-  const c = r.controls[0];
+  const edit = r.controls.find((c) => c.kind === 'edit');
+  const main = [h('span', { class: 'abs-label' }, r.label), r.cal ? h('span', { class: 'abs-src' }, t('abs_from_cal')) : null];
   return h(
     'li',
     { class: 'pair absence' },
@@ -1403,18 +1432,26 @@ function renderAbsence(r, day) {
         h(
           'div',
           { class: 'prow' },
-          h('span', { class: 'pmain abs-main' }, h('span', { class: 'abs-label' }, r.label), r.cal ? h('span', { class: 'abs-src' }, t('abs_from_cal')) : null),
-          c
-            ? h(
-              'button',
-              {
-                class: 'icon-btn del',
-                type: 'button',
-                'aria-label': c.aria,
-                title: c.aria,
-                onclick: () => state.store && deleteAbsence(state.store, r.absence, longDate(day), { confirm: confirmDialog, toast, message }),
-              },
-              icon('delete'),
+          // A stored absence opens for editing like a punch (its label and the pencil); a calendar day cannot.
+          edit
+            ? h('button', { class: 'pmain abs-main', type: 'button', onclick: () => openAbsenceEdit(r.absence), 'aria-label': edit.aria }, ...main)
+            : h('span', { class: 'pmain abs-main' }, ...main),
+          r.controls.length
+            ? r.controls.map((c) =>
+              h(
+                'button',
+                {
+                  class: ['icon-btn', c.kind === 'delete' && 'del'],
+                  type: 'button',
+                  'aria-label': c.aria,
+                  title: c.aria,
+                  onclick: () =>
+                    c.kind === 'edit'
+                      ? openAbsenceEdit(r.absence)
+                      : state.store && deleteAbsence(state.store, r.absence, longDate(day), { confirm: confirmDialog, toast, message, ask: savedAsk('single') }),
+                },
+                icon(c.kind),
+              ),
             )
             : h('span', { class: 'icon-gap', 'aria-hidden': 'true' }),
         ),
@@ -1474,10 +1511,10 @@ function renderPair(b, day) {
   );
 }
 
-/** Bin in the list: confirm with day and time, then tombstone. @param {any} e @param {string} day */
+/** Bin in the list: confirm with day and time (unless switched off), then tombstone. @param {any} e @param {string} day */
 function onListDelete(e, day) {
   if (!state.store) return;
-  return deletePunch(state.store, e, longDate(day), { confirm: confirmDialog, toast, message });
+  return deletePunch(state.store, e, longDate(day), { confirm: confirmDialog, toast, message, ask: savedAsk('single') });
 }
 
 const loginLink = () => `${location.origin}/#u=${encodeURIComponent(/** @type {string} */ (state.username))}`;
@@ -1899,13 +1936,25 @@ async function renderNerd() {
         h('button', { class: 'btn', type: 'button', onclick: exportJson }, 'JSON'),
       ),
       h('p', { class: 'hint' }, t('sheet_vs_data')),
-      h('div', { class: 'row-buttons' }, h('button', { class: 'btn', type: 'button', onclick: pickCsv }, t('import_csv'))),
+      h('div', { class: 'row-buttons', id: 'nerd-import' }, h('button', { class: 'btn', type: 'button', onclick: pickCsv }, t('import_csv'))),
       h('p', { class: 'hint' }, t('import_hint')),
+      // A short example of the simple list: one line per punch or absence.
+      h(
+        'details',
+        // The nerd view is drawn again on every change (a sync, a new minute): keep it open meanwhile.
+        { class: 'howto', open: importHelpOpen, ontoggle: (/** @type {Event} */ e) => (importHelpOpen = /** @type {HTMLDetailsElement} */ (e.currentTarget).open) },
+        h('summary', {}, t('import_help_title')),
+        h('pre', { class: 'raw' }, t('import_help_example')),
+        h('p', { class: 'hint' }, t('import_help_text')),
+      ),
     ),
   );
 }
 
 // ------------------------------------------------------------ nerd view: CSV import
+
+/** Whether the import's example is unfolded (kept across redraws of the nerd view). */
+let importHelpOpen = false;
 
 /** Choose a CSV file (the nerd view's import); it is read on the device only. */
 function pickCsv() {
@@ -1918,9 +1967,9 @@ function pickCsv() {
 }
 
 /**
- * Read a CSV file and import its punches after a look at what it adds (importcsv.js): new ones only,
- * none in the future or older than kept, 12 places a day. Each becomes an ordinary punch: encrypted,
- * one record of the fixed size, synced like any other.
+ * Read a CSV file and import its punches and absences after a look at what it adds (importcsv.js): new
+ * ones only, none in the future or older than kept, one day of absences (a whole or two halves) and 12 places a day. Each becomes an
+ * ordinary punch or absence: encrypted, one record of the fixed size, synced like any other.
  * @param {File} file
  */
 async function importCsvFile(file) {
@@ -1928,22 +1977,46 @@ async function importCsvFile(file) {
   if (!st) return;
   const read = readCsv(await file.text(), localTz());
   const now = Date.now();
+  const oldest = oldestLogicalDay(now, localTz(), st.dayStart);
+  // Punches first, as before absences could be imported: a day of the file keeps all its punches (and
+  // so stays closed); an absence only gets a place they leave.
   const plan = planImport(read.punches, st.list(), {
     now,
-    oldestDay: oldestLogicalDay(now, localTz(), st.dayStart),
+    oldestDay: oldest,
     dayStart: st.dayStart,
     maxPerDay: MAX_PER_DAY,
     placesTaken: (day) => st.dayRecords(day),
   });
-  const skip = plan.future + plan.old + plan.full + read.unreadable.length;
-  if (!plan.add.length) {
-    toast(t('import_nothing', { dup: plan.dup, skip }));
+  const absDays = read.absences.map((a) => a.day).sort();
+  const cal = absDays.length ? await calendarDaysLoaded(st, absDays[0], absDays[absDays.length - 1]) : [];
+  const abs = planAbsences(read.absences, st.absences(), {
+    today: st.dayOf(st.trueNow()),
+    oldestDay: oldest,
+    aheadDays: ABSENCE_AHEAD_DAYS,
+    maxPerDay: MAX_PER_DAY,
+    placesTaken: (day) => st.dayRecords(day) + (plan.perDay.get(day) || 0),
+    calendar: (day) => cal.filter((a) => a.day === day),
+  });
+  const dup = plan.dup + abs.dup;
+  const skip = plan.future + plan.old + plan.full + abs.skip + read.unreadable.length;
+  const nAbs = abs.add.length;
+  if (!plan.add.length && !nAbs) {
+    toast(t('import_nothing', { dup, skip }));
     return;
   }
-  const ok = await confirmDialog(t('import_title'), t('import_text', { n: plan.add.length, days: plan.days, dup: plan.dup, skip }), { ok: t('import_ok') });
+  // Without absences in the file the texts read as before the absence import existed.
+  const counts = { n: plan.add.length, days: plan.days, dup, skip, abs: tn('import_abs', nAbs), ahead: ABSENCE_AHEAD_DAYS };
+  const [title, text] = !nAbs
+    ? [t('import_title'), t('import_text', counts)]
+    : !plan.add.length
+      ? [t('import_title_abs'), t('import_text_abs', counts)]
+      : [t('import_title_mix'), t('import_text_mix', counts)];
+  const ok = await confirmDialog(title, text, { ok: t('import_ok') });
   if (!ok) return;
   let done = 0;
+  let absDone = 0;
   let failed = 0;
+  // Punches first, in the order they were planned: they hold their places before any absence.
   for (const p of plan.add) {
     try {
       await st.write(newId(), { ts: p.ts, tz: p.tz, note: p.note, del: false });
@@ -1952,7 +2025,20 @@ async function importCsvFile(file) {
       failed++;
     }
   }
-  toast(`${tn('import_done', done)}${failed ? ` ${t('import_failed', { n: failed })}` : ''}`);
+  for (const a of abs.add) {
+    try {
+      await st.addAbsence({ day: a.day, type: a.type, half: a.half, note: a.note });
+      absDone++;
+    } catch {
+      failed++;
+    }
+  }
+  const result = !nAbs
+    ? tn('import_done', done)
+    : !plan.add.length
+      ? t('import_done_abs', { a: tn('import_abs', absDone) })
+      : t('import_done_mix', { p: tn('import_punches', done), a: tn('import_abs', absDone) });
+  toast(`${result}${failed ? ` ${t('import_failed', { n: failed })}` : ''}`);
 }
 
 // ------------------------------------------------------------ nerd view: period and heatmaps
@@ -2231,24 +2317,24 @@ function bindListButtons() {
 
 // ------------------------------------------------------------ text size (this device only)
 
-/** Text size of this device: s, m (normal, the default), l; `data-size` on <html> scales every rem in app.css. */
+/** Text size of this device: s (the default), m, l; `data-size` on <html> scales every rem in app.css. */
 const SIZE_KEY = 'zeropunch-size';
 const SIZES = ['s', 'm', 'l'];
 /** @param {unknown} v */
-const sizeSetting = (v) => (SIZES.includes(/** @type {any} */ (v)) ? /** @type {string} */ (v) : 'm');
+const sizeSetting = (v) => (SIZES.includes(/** @type {any} */ (v)) ? /** @type {string} */ (v) : 's');
 
 function savedSize() {
   try {
     return sizeSetting(localStorage.getItem(SIZE_KEY));
   } catch {
-    return 'm'; // storage blocked
+    return 's'; // storage blocked
   }
 }
 
 /** @param {string} value */
 function applySize(value) {
   const v = sizeSetting(value);
-  if (v === 'm') delete document.documentElement.dataset.size;
+  if (v === 's') delete document.documentElement.dataset.size;
   else document.documentElement.dataset.size = v;
   for (const r of $$('input[name=text-size]')) /** @type {HTMLInputElement} */ (r).checked = /** @type {HTMLInputElement} */ (r).value === v;
 }
@@ -2266,6 +2352,32 @@ function bindSizeChoice() {
     });
   }
   applySize(savedSize());
+}
+
+// ------------------------------------------------------------ ask before deleting (this device only)
+
+/** Ask before deleting one entry or a whole day? ON unless switched off here (listview.js askBeforeDelete). @param {'single' | 'day'} kind */
+function savedAsk(kind) {
+  try {
+    return askBeforeDelete(localStorage.getItem(ASK_KEYS[kind]));
+  } catch {
+    return true; // storage blocked: ask, as always
+  }
+}
+
+function bindAskChoice() {
+  for (const kind of /** @type {const} */ (['single', 'day'])) {
+    const box = input(`#c-ask-${kind}`);
+    box.checked = savedAsk(kind);
+    box.addEventListener('change', () => {
+      try {
+        localStorage.setItem(ASK_KEYS[kind], box.checked ? '1' : '0');
+      } catch {
+        /* storage blocked: the switch falls back to ON on the next read */
+      }
+      box.checked = savedAsk(kind);
+    });
+  }
 }
 
 // ------------------------------------------------------------ appearance (this device only)
@@ -2621,7 +2733,8 @@ async function onEditSubmit(/** @type {SubmitEvent} */ ev) {
 
 async function onEditDelete() {
   const btn = /** @type {HTMLButtonElement} */ ($('#b-edel'));
-  if (!btn.dataset.armed) {
+  // The second tap («Really delete?») is the question; switched off, the first tap deletes.
+  if (!btn.dataset.armed && savedAsk('single')) {
     btn.dataset.armed = '1';
     btn.textContent = t('really_delete');
     return;
@@ -2647,15 +2760,48 @@ const ABSENCE_MAX_WEEKS = 6;
 function openAbsence(day) {
   const st = state.store;
   if (!st) return;
+  state.absEditing = null;
+  // The kind stays as last chosen (as before); after an edit it may be the edited one's, which is fine.
+  const type = absenceType(/** @type {HTMLSelectElement} */ ($('#s-abs-type')).value);
+  fillAbsenceDialog({ day: day || st.dayOf(Date.now()), type, half: false, note: '' });
+}
+
+/** Open the absence dialog to change one stored absence (from the list). @param {any} a */
+function openAbsenceEdit(a) {
+  if (!state.store || !a || a.cal) return;
+  state.absEditing = a;
+  fillAbsenceDialog({ day: a.day, type: absenceType(a.type), half: !!a.half, note: a.note || '' });
+}
+
+/**
+ * The dialog adds (one day or a from–until range) or changes one absence (one day, no range): the
+ * title, the date's label and the range field follow (data-i18n, so a language change keeps them).
+ * @param {{ day: string, type: string, half: boolean, note: string }} v
+ */
+function fillAbsenceDialog(v) {
+  const st = /** @type {Store} */ (state.store);
+  const editing = !!state.absEditing;
   const today = st.dayOf(Date.now());
   const from = input('#i-abs-from');
   const to = input('#i-abs-to');
   from.min = to.min = oldestLogicalDay(Date.now(), localTz(), st.dayStart);
-  from.max = to.max = addDays(today, ABSENCE_AHEAD_DAYS);
-  from.value = day || today;
+  // An absence planned further ahead before the limit existed can still be changed on its own day.
+  const ahead = addDays(today, ABSENCE_AHEAD_DAYS);
+  from.max = editing && v.day > ahead ? v.day : ahead;
+  to.max = ahead;
+  from.value = v.day;
   to.value = '';
-  input('#i-abs-note').value = '';
-  input('#c-abs-half').checked = false;
+  /** @type {HTMLSelectElement} */ ($('#s-abs-type')).value = v.type;
+  input('#i-abs-note').value = v.note;
+  input('#c-abs-half').checked = v.half;
+  const setKey = (/** @type {string} */ sel, /** @type {string} */ key) => {
+    const el = $(sel);
+    el.setAttribute('data-i18n', key);
+    el.textContent = t(key);
+  };
+  setKey('#dlg-absence-title', editing ? 'absence_edit_title' : 'absence_title');
+  setKey('label[for="i-abs-from"]', editing ? 'date' : 'absence_from');
+  for (const el of [$('label[for="i-abs-to"]'), to, $('#o-abs-range')]) el.hidden = editing;
   $('#o-abs-range').textContent = t('absence_range_hint', { weeks: ABSENCE_MAX_WEEKS, days: ABSENCE_AHEAD_DAYS });
   updateAbsenceForm();
   setError('e-absence', null);
@@ -2666,7 +2812,7 @@ function openAbsence(day) {
 function updateAbsenceForm() {
   const from = input('#i-abs-from').value;
   const to = input('#i-abs-to').value;
-  const range = !!to && to !== from;
+  const range = !state.absEditing && !!to && to !== from;
   const half = input('#c-abs-half');
   half.disabled = range;
   if (range) half.checked = false;
@@ -2678,12 +2824,26 @@ function updateAbsenceForm() {
   $('#o-abs-credit').textContent = t(type === 'comp' ? 'absence_comp' : type === 'holiday' ? 'absence_holiday' : 'absence_credit', dur);
 }
 
+/** A save of the absence dialog is running: a double tap or a repeated Enter must not add it twice. */
+let absenceSaving = false;
+
 async function onAbsenceSubmit(/** @type {SubmitEvent} */ ev) {
   ev.preventDefault();
+  if (absenceSaving) return;
+  absenceSaving = true;
+  try {
+    await saveAbsenceForm();
+  } finally {
+    absenceSaving = false;
+  }
+}
+
+async function saveAbsenceForm() {
   const st = state.store;
   if (!st) return;
+  const editing = state.absEditing;
   const from = input('#i-abs-from').value;
-  const to = input('#i-abs-to').value;
+  const to = editing ? '' : input('#i-abs-to').value;
   const type = /** @type {HTMLSelectElement} */ ($('#s-abs-type')).value;
   const half = input('#c-abs-half').checked;
   const note = input('#i-abs-note').value.trim();
@@ -2693,11 +2853,31 @@ async function onAbsenceSubmit(/** @type {SubmitEvent} */ ev) {
   if (to && to < from) return setError('e-absence', t('err_range'));
   if (to && daysBetween(from, to) >= ABSENCE_MAX_WEEKS * 7) return setError('e-absence', t('err_range_long', { weeks: ABSENCE_MAX_WEEKS }));
   if (from < oldest) return setError('e-absence', t('err_too_old'));
-  if ((to || from) > addDays(today, ABSENCE_AHEAD_DAYS)) return setError('e-absence', t('err_abs_future', { n: ABSENCE_AHEAD_DAYS }));
+  const stays = editing && from === editing.day; // an edit on its own day: the limit ahead does not apply
+  if (!stays && (to || from) > addDays(today, ABSENCE_AHEAD_DAYS)) return setError('e-absence', t('err_abs_future', { n: ABSENCE_AHEAD_DAYS }));
   if (!noteFits({ kind: 'absence', day: from, type, half, note, ts: Date.now(), tz: localTz(), del: true, gone: false })) return setError('e-absence', t('err_note'));
+  if (editing) {
+    // The same rule as the store, plus the calendar's holiday of the day (only the app knows the
+    // calendar): the day's other absences leave room for this one (an edit on its own day may keep or
+    // lower its share, even on a day over-full from sync or with a calendar chosen later).
+    const cal = await calendarDaysLoaded(st, from, from);
+    const why = absenceRoomOn(st.absencesOn(from, editing.id), cal, half, stays ? absenceHalves(editing) : 0);
+    if (why) return setError('e-absence', message(new Error(why)));
+    try {
+      await st.editAbsence(editing.id, { day: from, type, half, note });
+    } catch (err) {
+      return setError('e-absence', message(err));
+    }
+    state.absEditing = null;
+    /** @type {HTMLDialogElement} */ ($('#dlg-absence')).close();
+    toast(t('saved'));
+    return;
+  }
   const days = absenceDays(from, to);
   if (days.length === 1) {
-    // One day: say exactly why it cannot be added.
+    // One day: say exactly why it cannot be added (a holiday of the calendar takes its room too).
+    const why = absenceRoomOn(st.absencesOn(days[0]), await calendarDaysLoaded(st, days[0], days[0]), half);
+    if (why) return setError('e-absence', message(new Error(why)));
     try {
       await st.addAbsence({ day: days[0], type, half, note });
     } catch (err) {
@@ -2707,16 +2887,21 @@ async function onAbsenceSubmit(/** @type {SubmitEvent} */ ev) {
     toast(tn('absence_added', 1));
     return;
   }
-  // A range: one record per weekday; days that already have an absence or are full are skipped.
+  // A range: one whole day per weekday; on a half holiday of the calendar the other half, so the day is
+  // covered once. Days without that room (an own absence there already, also half of one, or a whole
+  // calendar holiday) or with all places taken are skipped and counted.
+  const cal = await calendarDaysLoaded(st, days[0], days[days.length - 1]);
   let added = 0;
   let skipped = 0;
   for (const day of days) {
-    if (st.absencesOn(day).length || st.dayRecords(day) >= MAX_PER_DAY) {
+    const calDay = cal.filter((a) => a.day === day);
+    const rest = halvesTaken(calDay) === 1; // a half calendar holiday: half a day is left
+    if (absenceRoomOn(st.absencesOn(day), calDay, rest) || st.dayRecords(day) >= MAX_PER_DAY) {
       skipped++;
       continue;
     }
     try {
-      await st.addAbsence({ day, type, half: false, note });
+      await st.addAbsence({ day, type, half: rest, note });
       added++;
     } catch (err) {
       /** @type {HTMLDialogElement} */ ($('#dlg-absence')).close();
@@ -2788,8 +2973,11 @@ function exportCsv() {
   // Absences get their own row (first on their day) and the two last columns; punch rows leave them empty.
   const rows = [[t('csv_date'), t('csv_cal_date'), t('csv_time'), t('csv_tz'), t('csv_note'), t('csv_dir'), t('csv_day_total'), t('csv_absence'), t('csv_credit')]];
   const built = buildDays(st.list(), Date.now(), st.dayStart, localTz());
-  for (const d of withAbsences(built, absencesWithCalendar(st, built, st.dayOf(Date.now())), weekHours).reverse()) {
-    for (const a of d.absences || []) rows.push([d.day, d.day, '', a.tz || DEFAULT_TZ, a.note || '', '', '', absenceLabel(a), formatDur(absenceCredit(a, weekHours))]);
+  const all = absencesWithCalendar(st, built, st.dayOf(Date.now()));
+  // One row per absence (two half days: two rows); their credits add up to the day's (creditOfEach).
+  const credit = creditOfEach(all, weekHours);
+  for (const d of withAbsences(built, all, weekHours).reverse()) {
+    for (const a of d.absences || []) rows.push([d.day, d.day, '', a.tz || DEFAULT_TZ, a.note || '', '', '', absenceLabel(a), formatDur(credit.get(a) || 0)]);
     d.punches.forEach((p, i) => {
       const tz = p.tz || DEFAULT_TZ;
       const last = i === d.punches.length - 1;
@@ -2807,10 +2995,14 @@ function exportJson() {
     .sort((a, b) => a.ts - b.ts)
     .map((e) => ({ id: e.id, ts: e.ts, iso: new Date(e.ts).toISOString(), tz: e.tz, note: e.note || '', dir: dir.get(e.id) }));
   const weekHours = st.settings.weekHours;
-  const absences = st.absences().map((a) => ({ id: a.id, day: a.day, type: a.type, half: !!a.half, note: a.note || '', creditMs: absenceCredit(a, weekHours) }));
   const built = buildDays(list, Date.now(), st.dayStart, localTz());
+  const all = absencesWithCalendar(st, built, st.dayOf(Date.now()));
+  // An absence's creditMs is its share of the day (creditOfEach: two halves, a holiday of the calendar
+  // first); the day's creditMs is never more than one day.
+  const credit = creditOfEach(all, weekHours);
+  const absences = all.filter((a) => !a.cal).map((a) => ({ id: a.id, day: a.day, type: a.type, half: !!a.half, note: a.note || '', creditMs: credit.get(a) || 0 }));
   // days[].creditMs includes the holiday calendar's days; absences lists the stored ones only.
-  const days = withAbsences(built, absencesWithCalendar(st, built, st.dayOf(Date.now())), weekHours)
+  const days = withAbsences(built, all, weekHours)
     .reverse()
     .map((d) => ({ day: d.day, punches: d.punches.length, totalMs: d.sum, creditMs: d.credit || 0, open: d.open }));
   download(
@@ -3068,6 +3260,7 @@ function bindEvents() {
   }
   bindColorChoice();
   bindSizeChoice();
+  bindAskChoice();
   bindThemeChoice();
   bindFxChoice();
   $('#b-rej-retry').addEventListener('click', () => state.store?.retryRejected());
@@ -3078,8 +3271,6 @@ function bindEvents() {
     if (ok) await st.discardRejected();
   });
   input('#c-nerd').addEventListener('change', (e) => state.store?.saveSettings({ nerd: /** @type {HTMLInputElement} */ (e.target).checked }));
-  $('#b-csv').addEventListener('click', exportCsv);
-  $('#b-json').addEventListener('click', exportJson);
   $('#b-copy-link').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(loginLink());

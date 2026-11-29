@@ -1,0 +1,9 @@
+# The image needs package.json, LICENSE, migrations/, public/, src/ and server/ only.
+*
+!package.json
+!LICENSE
+!migrations
+!public
+!src
+!server
+**/.DS_Store

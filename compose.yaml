@@ -1,0 +1,29 @@
+# Zeropunch, self-hosted. See README «Self-hosting with Docker».
+#   cp .env.example .env      (and set PEPPER)
+#   docker compose up -d
+services:
+  zeropunch:
+    build: .
+    image: zeropunch:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Stops right here with this message while .env has no PEPPER.
+      PEPPER: ${PEPPER:?Set PEPPER in .env first (openssl rand -base64 48)}
+    ports:
+      # Reachable from this machine only: your TLS reverse proxy goes in front.
+      - "${LISTEN:-127.0.0.1:8080}:8080"
+    volumes:
+      - zeropunch-data:/data
+    # Nothing but /data is written.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # The database (one SQLite file, zeropunch.db).
+  zeropunch-data:

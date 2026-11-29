@@ -44,8 +44,8 @@ Konto-Kennung und lassen sich ohne `PEPPER` keinem Konto zuordnen.
 5. **Raten offline.** Eine Kopie der Datenbank allein reicht nicht: Auth-Hashes sind HMACs unter
    `PEPPER`, das Schlüssel-Paket ist mit einem aus `PEPPER` abgeleiteten Schlüssel verschlüsselt. Wer
    Datenbank **und** `PEPPER` hat, kann raten, 600 000 PBKDF2-Runden pro Versuch.
-6. **Sicherungen:** Was der Betreiber sichert (`scripts/backup-pull.sh`, Vorgabe 30 Stände; bei der
-   offiziellen Instanz bis zu 30 Tage), kann er zurückholen, auch Gelöschtes, solange er die
+6. **Sicherungen:** Was der Betreiber sichert (`scripts/backup-pull.sh`, Vorgabe 30 Stände),
+   kann er zurückholen, auch Gelöschtes, solange er die
    Sicherungen aufbewahrt. Darin steht dasselbe wie in der Datenbank: HMACs, Chiffrat, die
    verschlüsselten Schlüssel-Pakete und Auth-Hashes; mit `PEPPER` erlauben sie Raten offline (Punkt 5).
 7. **Der Hauptschlüssel wechselt nie.** Die Passphrase ändern verpackt ihn nur neu.

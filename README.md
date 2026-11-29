@@ -116,6 +116,59 @@ non-extractable WebCrypto key. Sync: the larger `mod` wins.
 
 ## Self-hosting
 
+Two ways to run your own copy: one Docker container on a machine of yours (the simple way), or the
+setup of the official instance on Cloudflare. Both run the same server code (`src/`) and the same app.
+
+### Self-hosting with Docker
+
+One container, no other service: the database is a single SQLite file in a volume. You need Docker
+with Compose and a reverse proxy that does TLS (Caddy, Traefik, nginx …), because browsers run the
+app over https only.
+
+```sh
+git clone https://github.com/dropnook/zeropunch.git && cd zeropunch
+cp .env.example .env
+openssl rand -base64 48                   # put the output into .env:  PEPPER=…
+docker compose up -d
+```
+
+- **`PEPPER` must never change.** It is the server secret behind every account id and auth hash:
+  with another value nobody can log in any more. Keep a copy outside the machine. The server refuses
+  to start without one (at least 32 characters) and on a database that was created with another one.
+- **Reverse proxy:** the container listens on `127.0.0.1:8080` and, on its own, answers the API on
+  `http://localhost` only (enough for a first look in Chrome or Firefox on the same machine). Point
+  your TLS proxy at it, set `TRUST_PROXY=1` in `.env` and run `docker compose up -d` again. The proxy
+  has to pass the `Host` header on and send `X-Forwarded-Proto` and `X-Forwarded-For`; the rate limits
+  count per client address taken from there. Caddy does all of it by itself:
+
+  ```
+  punch.example.com {
+      reverse_proxy 127.0.0.1:8080
+  }
+  ```
+
+  nginx needs `proxy_set_header Host $host;`, `proxy_set_header X-Forwarded-Proto $scheme;` and
+  `proxy_set_header X-Forwarded-For $remote_addr;`. Leave `TRUST_PROXY` off for as long as the port
+  can be reached without the proxy.
+- **Settings:** everything is in `.env`; `.env.example` explains each line (the same names as in the
+  table below, `STATS_TOKEN` for the operator statistics included). The server logs no requests.
+- **Backup:** two things, and one is useless without the other: `PEPPER` and the database.
+
+  ```sh
+  docker compose exec zeropunch node server/backup.js          # consistent copy → /data/backup.db
+  docker compose cp zeropunch:/data/backup.db ./zeropunch-backup.db
+  ```
+
+  To restore, stop the container and put that file back into the volume as `/data/zeropunch.db`
+  (owned by uid 1000), with the same `PEPPER`. The daily job (03:17 UTC) still deletes what is due:
+  an account in a backup older than 61 days is gone at the next run unless its owner logs in before.
+- **Update:** back up, then `git pull` and `docker compose up -d --build`. Database migrations are
+  applied at the start.
+- **Without Docker:** the same server runs with a current Node.js alone (developed on Node 26, no
+  packages to install): `PEPPER=… DATA_DIR=/some/folder node server/main.js`.
+
+### Self-hosting on Cloudflare
+
 Zeropunch runs on Cloudflare: a Worker (API, static files, daily Cron Trigger) and a D1 database. You
 need an account there and Node.js with npm.
 
@@ -182,7 +235,7 @@ does not. The API answers plain http only on `localhost`, `127.0.0.1` and `[::1]
 ## Development and tests
 
 ```sh
-npm test                             # unit tests (test/unit) and backend tests (test/worker)
+npm test                             # unit tests (test/unit), backend tests (test/worker), Docker server (test/server)
 node scripts/sync-demo.mjs --check   # the product site's demo copies of the punch animations
 ```
 

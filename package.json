@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "start": "node server/main.js",
     "db:migrate:local": "wrangler d1 migrations apply zeropunch --local",
     "test": "vitest run"
   },

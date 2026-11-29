@@ -11,6 +11,10 @@ export default defineConfig(async () => {
           test: { name: 'unit', include: ['test/unit/**/*.test.js'], environment: 'node' },
         },
         {
+          // Self-hosted server (Docker): the D1 shim on node:sqlite and the HTTP adapter, in Node.
+          test: { name: 'server', include: ['test/server/**/*.test.js'], environment: 'node' },
+        },
+        {
           // Worker against a local D1 (Miniflare).
           plugins: [
             cloudflareTest({

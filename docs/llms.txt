@@ -16,7 +16,7 @@ Key facts:
 - The server sees: an HMAC of the username (the name itself only in transit at registration and login), HMACs of the login keys and the wrapped master key, fixed-size ciphertext, when encrypted writes arrive (stored only as UTC days: last write of a record, last use of the account and of each session; never a time of day), and the IP address only as a keyed hash in rate-limit counters that are deleted within two days. When an account is deleted, only the hashes of its sessions are kept, so its other devices learn «account deleted» and clear their copy.
 - Honest limits: you must trust the JavaScript the server delivers; arrival times of writes are visible; a lost password cannot be recovered; usernames are not secret.
 - Retention: a punch is kept 13 months, then deleted for good (export first: CSV or JSON; there is no encrypted backup export). A wrong device clock deletes nothing. At most 12 punches per day in the app; the server accepts at most 1000 record writes per account and day (enough for back-entries and a CSV import of several months). Accounts unused for 61 days are deleted.
-- Self-hosting: anyone can run their own copy – a small serverless backend with a SQL database; the README explains the setup. No build step, no third-party code.
+- Self-hosting: anyone can run their own copy – with Docker on their own server, or on a small serverless backend with a SQL database; the README explains the setup. No build step, no third-party code.
 
 ## Docs
 

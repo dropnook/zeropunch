@@ -36,7 +36,7 @@ import {
   isExpired,
   ABSENCE_AHEAD_DAYS,
 } from './store.js';
-import { deleteAccountWith, isWrongAuth, reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom } from './flow.js';
+import { deleteAccountWith, isWrongAuth, reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom, jumpAt } from './flow.js';
 import { createFxRunner } from './fx.js';
 import { createTabLink } from './tabs.js';
 import { handleAccountGone } from './gone.js';
@@ -104,7 +104,7 @@ import {
   DAY_HALVES,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.30';
+export const APP_VERSION = '2026.11.30-1';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -334,7 +334,38 @@ function show(view) {
     }
     window.scrollTo(0, 0); // before rendering: the list may scroll to a day itself
     render();
+    jumpPicked = null;
+    requestAnimationFrame(markJumps);
   } else window.scrollTo(0, 0);
+}
+
+/** The jump button tapped last (settings or nerd view): at the end of the page it stays the marked one. */
+let jumpPicked = /** @type {HTMLElement | null} */ (null);
+
+/**
+ * Settings and nerd view: mark the jump button of the section in view (aria-current) and keep it
+ * visible in its bar, which scrolls sideways. Called on scroll and after a view is drawn.
+ */
+function markJumps() {
+  for (const nav of $$('.set-nav')) {
+    if (!nav.getClientRects().length) continue; // the view is not shown
+    const btns = /** @type {HTMLElement[]} */ ([...nav.querySelectorAll('[data-goto]')]);
+    // A section counts once its top is in the upper quarter under the bar; at the very top the first one.
+    const line = window.scrollY < 4 ? -Infinity : nav.getBoundingClientRect().bottom + window.innerHeight * 0.25;
+    const tops = btns.map((b) => {
+      const el = b.getClientRects().length ? document.getElementById(String(b.dataset.goto)) : null;
+      return el && el.getClientRects().length ? el.getBoundingClientRect().top : NaN;
+    });
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    const p = jumpPicked ? btns.indexOf(jumpPicked) : -1;
+    const picked = p >= 0 && tops[p] > 0 && tops[p] < window.innerHeight ? p : -1;
+    const at = jumpAt(tops, line, atEnd, picked);
+    btns.forEach((b, i) => (i === at ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    const cur = btns[at];
+    if (!cur || nav.dataset.at === String(at)) continue;
+    nav.dataset.at = String(at);
+    nav.scrollTo({ left: cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
 }
 
 /** @param {string} id @param {string|null} msg */
@@ -859,8 +890,11 @@ function render() {
   renderSync();
   if (state.tab === 'start') renderStart();
   else if (state.tab === 'list') renderList();
-  else if (state.tab === 'nerd') renderNerd();
-  else if (state.tab === 'settings') renderSettings();
+  else if (state.tab === 'nerd') void renderNerd().then(markJumps, () => {}); // its sections are drawn late
+  else if (state.tab === 'settings') {
+    renderSettings();
+    markJumps();
+  }
 }
 
 function renderSync() {
@@ -3208,12 +3242,27 @@ function bindEvents() {
     b.addEventListener('click', () => {
       const group = document.getElementById(String(b.dataset.goto));
       if (!group) return;
+      jumpPicked = b;
       const top = group.getBoundingClientRect().top + window.scrollY - nav.offsetHeight - 4;
       window.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      requestAnimationFrame(markJumps); // at the end of the page nothing scrolls, so no scroll event comes
     });
   }
   // A fine line under the jump buttons once the page scrolls under them.
-  window.addEventListener('scroll', () => { for (const n of navs) n.classList.toggle('stuck', window.scrollY > 40); }, { passive: true });
+  // The same scroll marks the button of the section in view (once per frame).
+  let jumpFrame = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      for (const n of navs) n.classList.toggle('stuck', window.scrollY > 40);
+      if (jumpFrame) return;
+      jumpFrame = requestAnimationFrame(() => {
+        jumpFrame = 0;
+        markJumps();
+      });
+    },
+    { passive: true },
+  );
   onSubmit('#f-absence', onAbsenceSubmit);
   $('#b-abs-cancel').addEventListener('click', () => /** @type {HTMLDialogElement} */ ($('#dlg-absence')).close());
   $('#i-abs-from').addEventListener('input', updateAbsenceForm);

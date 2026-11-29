@@ -6,7 +6,7 @@ import { makeChallenge, checkSolution, powBits } from './pow.js';
 import { SETTINGS_ID, IDLE_DAYS, COOKIE_GRACE_DAYS, rememberGone } from './retention.js';
 
 /** Shown in /api/admin/stats; kept equal to package.json and the client by a unit test. */
-export const VERSION = '2026.11.30';
+export const VERSION = '2026.11.30-1';
 
 export const SESSION_COOKIE = '__Host-zp';
 /** Sliding session lifetime: as long as an unused account lives, not longer. */
@@ -768,6 +768,98 @@ async function adminStats(req, env) {
   return json(200, body);
 }
 
+// ---------------------------------------------------------------- backup export
+
+/** Rows per page of /api/admin/export unless `limit` says otherwise, and the most it allows. */
+export const EXPORT_PAGE = 2000;
+export const EXPORT_MAX = 5000;
+
+/**
+ * The tables a backup holds, each with its primary key (the order of the pages and what the cursor
+ * carries). Only these two: sessions, rate-limit counters, spent proof-of-work challenges and gone
+ * sessions are short-lived bookkeeping that the server rebuilds or lets expire, never part of a backup.
+ * A restored server starts without sessions, so every device logs in again.
+ */
+const EXPORT_TABLES = /** @type {const} */ ({ users: ['id'], records: ['user_id', 'id'] });
+
+/** One part of a cursor: an id as stored (lower-case hex, see accountId and RECORD_ID). */
+const CURSOR_PART = /^[0-9a-f]{1,128}$/;
+
+/**
+ * GET /api/admin/export?table=users|records[&after=<cursor>][&limit=<n>]: one page of a table for the
+ * operator's backup (scripts/backup-pull.sh), every column exactly as stored, one JSON row per line
+ * (NDJSON), in primary-key order (keyset pagination, so a page never shifts when rows come or go).
+ * Locked like the stats route, with its own secret BACKUP_TOKEN and its own counter of wrong tries
+ * (limits.backupFail): without the secret, without or with a wrong token the same 404 as an unknown route.
+ *
+ * Headers, so a shell script needs no JSON parser:
+ * - X-Zeropunch-Next: cursor of the next page (absent when the table is done). users: the last id;
+ *   records: `<user_id>.<id>` of the last row. Hex and a dot, URL-safe as it is.
+ * - X-Zeropunch-Rows: rows in this page (= lines of the body).
+ * - X-Zeropunch-Version: VERSION of this server.
+ * - X-Zeropunch-Schema: name of the newest migration applied (from d1_migrations, kept by the migration
+ *   tools of both ways to run the server); empty if the database has no such table.
+ *
+ * Pages are separate reads: a backup is not one snapshot (records may be newer than the users page);
+ * scripts/backup-restore.mjs makes the counters consistent again.
+ * @param {Request} req @param {URL} url @param {Record<string, any>} env
+ */
+async function adminExport(req, url, env) {
+  const notFound = () => err(404, 'not_found');
+  const secret = typeof env.BACKUP_TOKEN === 'string' ? env.BACKUP_TOKEN : '';
+  if (!secret) return notFound();
+  const now = Date.now();
+  const L = limits(env);
+  const ip = await ipKey(req, env);
+  // As in adminStats: counted as a failure first, the right token gives it back.
+  if (!(await take(env.DB, ip, L.backupFail, now))) return notFound();
+  const m = /^Bearer ([\x21-\x7e]{1,512})$/.exec(req.headers.get('Authorization') || '');
+  const given = await sha256Hex(m ? m[1] : '');
+  if (!m || !safeEqual(given, await sha256Hex(secret))) return notFound();
+  await unhit(env.DB, ip, L.backupFail, now);
+
+  const table = url.searchParams.get('table') ?? '';
+  if (!Object.hasOwn(EXPORT_TABLES, table)) return err(400, 'table');
+  const keys = EXPORT_TABLES[/** @type {keyof typeof EXPORT_TABLES} */ (table)];
+  const limitRaw = url.searchParams.get('limit') ?? String(EXPORT_PAGE);
+  if (!/^\d{1,5}$/.test(limitRaw) || Number(limitRaw) < 1 || Number(limitRaw) > EXPORT_MAX) return err(400, 'limit');
+  const limit = Number(limitRaw);
+  const afterRaw = url.searchParams.get('after');
+  /** @type {string[] | null} */
+  let after = null;
+  if (afterRaw !== null && afterRaw !== '') {
+    after = afterRaw.split('.');
+    if (after.length !== keys.length || !after.every((p) => CURSOR_PART.test(p))) return err(400, 'cursor');
+  }
+
+  // One more row than the page: tells whether there is a next page without an extra request.
+  const order = keys.join(', ');
+  const where = after ? `WHERE (${order}) > (${keys.map((_, i) => `?${i + 2}`).join(', ')})` : '';
+  const page = env.DB.prepare(`SELECT * FROM ${table} ${where} ORDER BY ${order} LIMIT ?1`).bind(limit + 1, ...(after ?? []));
+  /** @type {any[]} */
+  let rows;
+  let schema = '';
+  try {
+    const [p, s] = await env.DB.batch([page, env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1')]);
+    rows = /** @type {any[]} */ (p.results ?? []);
+    schema = String(/** @type {any} */ (s.results?.[0])?.name ?? '');
+  } catch (e) {
+    if (!/no such table: d1_migrations/.test(String(/** @type {any} */ (e)?.message ?? e))) throw e;
+    rows = /** @type {any[]} */ ((await page.all()).results ?? []);
+  }
+  const more = rows.length > limit;
+  if (more) rows = rows.slice(0, limit);
+  const h = new Headers({
+    'Content-Type': 'application/x-ndjson',
+    'Cache-Control': 'no-store',
+    'X-Zeropunch-Rows': String(rows.length),
+    'X-Zeropunch-Version': VERSION,
+    'X-Zeropunch-Schema': schema,
+  });
+  if (more) h.set('X-Zeropunch-Next', keys.map((k) => String(rows[rows.length - 1][k])).join('.'));
+  return new Response(rows.map((r) => `${JSON.stringify(r)}\n`).join(''), { status: 200, headers: h });
+}
+
 // ---------------------------------------------------------------- router
 
 /** @param {Request} req @param {Record<string, any>} env */
@@ -782,6 +874,8 @@ export async function handleApi(req, env) {
   // Operator statistics: bearer token only (called by curl), no cookie, no Origin; 404 unless authorised.
   // Other methods take the normal path below and end like any unknown route.
   if (path === '/api/admin/stats' && method === 'GET') return adminStats(req, env);
+  // The operator's backup, locked the same way with its own secret (BACKUP_TOKEN).
+  if (path === '/api/admin/export' && method === 'GET') return adminExport(req, url, env);
 
   // Origin check on everything except GET/HEAD, against the request's own origin. No CORS.
   if (method !== 'GET' && method !== 'HEAD') {

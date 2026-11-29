@@ -111,6 +111,15 @@ describe('queries per invocation (D1 limit)', () => {
     await measure('GET /api/admin/stats (no token)', (e) => call('GET', '/api/admin/stats', { env: e }), e0);
   });
 
+  it('backup export', async () => {
+    const e0 = { ...env, BACKUP_TOKEN: 'b-token-0123456789' };
+    const auth = { Authorization: 'Bearer b-token-0123456789' };
+    for (const q of ['table=users', 'table=records', `table=records&after=${'a'.repeat(64)}.${'0'.repeat(32)}`]) {
+      await measure(`GET /api/admin/export?${q.slice(0, 13)} (ok)`, (e) => call('GET', `/api/admin/export?${q}`, { env: e, headers: auth }), e0);
+    }
+    await measure('GET /api/admin/export (wrong token)', (e) => call('GET', '/api/admin/export?table=users', { env: e, headers: { Authorization: 'Bearer wrong' } }), e0);
+  });
+
   it('the daily cron, with more key blobs to upgrade than one run takes', async () => {
     const stmts = [];
     for (let i = 0; i < UPGRADE_PER_RUN + 15; i++) {

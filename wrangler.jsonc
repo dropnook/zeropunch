@@ -35,7 +35,7 @@
   // sessions and counters.
   "triggers": { "crons": ["17 3 * * *"] },
   // PEPPER is a secret (`wrangler secret put PEPPER`), never a var. Optional secret STATS_TOKEN enables
-  // GET /api/admin/stats (see README).
+  // GET /api/admin/stats, optional secret BACKUP_TOKEN (another value) GET /api/admin/export (see README).
   "vars": {
     // Proof of work at registration: leading zero bits of SHA-256 (on average 2^bits hashes).
     // 17 ≈ 0.2 s on a recent laptop, ≈ 1–1.5 s on a 4–6× slower phone (measured, see README).

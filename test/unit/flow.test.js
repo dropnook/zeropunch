@@ -2,7 +2,35 @@
 // wires them (read as text: app.js needs the whole page to run).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom } from '../../public/js/flow.js';
+import { reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom, jumpAt } from '../../public/js/flow.js';
+
+describe('jump bar: the button of the section in view', () => {
+  const line = 60;
+  it('the last section whose top has reached the line; the first one before any has', () => {
+    expect(jumpAt([200, 900, 1600], line, false)).toBe(0);
+    expect(jumpAt([-500, 60, 700], line, false)).toBe(1);
+    expect(jumpAt([-500, 61, 700], line, false)).toBe(0);
+    expect(jumpAt([-900, -400, 10], line, false)).toBe(2);
+  });
+  it('hidden sections (NaN) are skipped; nothing visible is -1', () => {
+    expect(jumpAt([NaN, 300, 900], line, false)).toBe(1);
+    expect(jumpAt([-200, NaN, 900], line, false)).toBe(0);
+    expect(jumpAt([NaN, NaN], line, false)).toBe(-1);
+    expect(jumpAt([], line, true)).toBe(-1);
+  });
+  it('at the end of the page the last visible section counts, or the one just picked', () => {
+    expect(jumpAt([-900, 300, 520], line, true)).toBe(2);
+    expect(jumpAt([-900, 300, NaN], line, true)).toBe(1);
+    expect(jumpAt([-900, 300, 520], line, true, 1)).toBe(1);
+    expect(jumpAt([-900, 300, 520], line, false, 1)).toBe(0); // away from the end a picked one below the line has no say
+  });
+  it('the tapped button wins while its section stands above the line, even when the next one does too', () => {
+    expect(jumpAt([-900, 20, 50], line, false)).toBe(2);
+    expect(jumpAt([-900, 20, 50], line, false, 1)).toBe(1);
+    expect(jumpAt([200, 400], -Infinity, false)).toBe(0); // the very top of the page: the first section
+    expect(jumpAt([200, 400], -Infinity, false, 1)).toBe(0);
+  });
+});
 import * as api from '../../public/js/api.js';
 
 const app = readFileSync(new URL('../../public/js/app.js', import.meta.url), 'utf8');

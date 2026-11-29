@@ -123,6 +123,8 @@ describe('registration limits', () => {
     expect(L.settingsPerDay.max).toBe(200);
     expect(L.requestsPerDay.max).toBe(50000);
     expect(L.statsFail.max).toBe(10);
+    expect(L.backupFail.max).toBe(10);
+    expect(L.backupFail.name).not.toBe(L.statsFail.name);
     expect(L.regGlobal.max).toBe(1000);
     expect(L.regGlobalMax.max).toBe(5000);
     expect(L.regPerNet48.max).toBe(10 * L.regPerIp.max);

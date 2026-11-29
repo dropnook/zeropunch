@@ -151,6 +151,7 @@ export function createApp(cfg) {
     ASSETS: { fetch: assets.fetch },
     PEPPER: cfg.pepper,
     ...(cfg.statsToken ? { STATS_TOKEN: cfg.statsToken } : {}),
+    ...(cfg.backupToken ? { BACKUP_TOKEN: cfg.backupToken } : {}),
     ...cfg.vars,
   };
 

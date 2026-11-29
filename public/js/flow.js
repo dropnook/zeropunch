@@ -80,3 +80,23 @@ export function nextPunchFrom(entries, now) {
 export function mayCloseLinkTab(s) {
   return s.opened && s.linkPunch && s.outbox === 0 && !s.dialogOpen && s.historyLength <= 1;
 }
+
+/**
+ * Which jump button belongs to the section in view: the last section whose top has reached the line
+ * (a good way below the jump bar; the first one before any has). The button just tapped wins while its
+ * section stands between the bar and the line, so a short section is not overtaken by the next one. At
+ * the very end of the page the last sections can never reach the line: there the last visible one
+ * counts, or the tapped one while it is on screen. Hidden sections come as NaN and are skipped.
+ * @param {number[]} tops each section's top in the window @param {number} line @param {boolean} atEnd
+ * @param {number} [picked] index of the button tapped last, if its section is on screen
+ * @returns {number} index, -1 without any visible section
+ */
+export function jumpAt(tops, line, atEnd, picked = -1) {
+  const seen = tops.map((t, i) => (Number.isFinite(t) ? i : -1)).filter((i) => i >= 0);
+  if (!seen.length) return -1;
+  if (picked >= 0 && Number.isFinite(tops[picked]) && (atEnd || tops[picked] <= line)) return picked;
+  if (atEnd) return seen[seen.length - 1];
+  let at = seen[0];
+  for (const i of seen) if (tops[i] <= line) at = i;
+  return at;
+}

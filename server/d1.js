@@ -149,10 +149,12 @@ export function openDatabase(file) {
  * Apply the files of migrations/ in name order, each one once. They are tracked in `d1_migrations`,
  * the table (name and shape) that `wrangler d1 migrations apply` keeps, so a database exported from
  * D1 continues here where it stood. Each file runs in one transaction together with its entry.
- * @param {Database} db @param {string} dir
+ * `until` stops after that file (scripts/backup-restore.mjs loads a backup into the schema it was
+ * taken from, then applies the rest).
+ * @param {Database} db @param {string} dir @param {string} [until]
  * @returns {string[]} the files applied by this call
  */
-export function applyMigrations(db, dir) {
+export function applyMigrations(db, dir, until) {
   const raw = db.raw;
   raw.exec(
     'CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, ' +
@@ -161,7 +163,8 @@ export function applyMigrations(db, dir) {
   const done = new Set(raw.prepare('SELECT name FROM d1_migrations').all().map((r) => r.name));
   const files = readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
-    .sort();
+    .sort()
+    .filter((f) => until === undefined || f <= until);
   /** @type {string[]} */
   const applied = [];
   for (const name of files) {

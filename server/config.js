@@ -42,6 +42,11 @@ export function readConfig(e = process.env) {
   if (stats && !/^[\x21-\x7e]{1,512}$/.test(stats)) {
     throw new ConfigError('STATS_TOKEN must be 1 to 512 printable ASCII characters without spaces.');
   }
+  const backup = e.BACKUP_TOKEN ?? '';
+  if (backup && !/^[\x21-\x7e]{1,512}$/.test(backup)) {
+    throw new ConfigError('BACKUP_TOKEN must be 1 to 512 printable ASCII characters without spaces.');
+  }
+  if (backup && backup === stats) throw new ConfigError('BACKUP_TOKEN must not be the same as STATS_TOKEN.');
 
   // Number of reverse proxies in front whose X-Forwarded-* headers are believed. 0 = none.
   const tp = (e.TRUST_PROXY ?? '').trim().toLowerCase();
@@ -60,6 +65,7 @@ export function readConfig(e = process.env) {
     pepper,
     vars,
     statsToken: stats,
+    backupToken: backup,
     trustProxy,
     port,
     host: (e.HOST ?? '').trim() || '0.0.0.0',

@@ -1,2 +1,5 @@
 # Copy to .dev.vars (not committed). Local development only.
 PEPPER=dev-pepper-local-only-0123456789abcdef
+# Optional, to try the operator routes locally (any value; the routes answer 404 without them).
+#STATS_TOKEN=
+#BACKUP_TOKEN=

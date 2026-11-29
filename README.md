@@ -152,7 +152,8 @@ docker compose up -d
   can be reached without the proxy.
 - **Settings:** everything is in `.env`; `.env.example` explains each line (the same names as in the
   table below, `STATS_TOKEN` for the operator statistics included). The server logs no requests.
-- **Backup:** two things, and one is useless without the other: `PEPPER` and the database.
+- **Backup:** two things, and one is useless without the other: `PEPPER` and the database. Nightly
+  from another machine: see «Backup» below. A copy on the machine itself:
 
   ```sh
   docker compose exec zeropunch node server/backup.js          # consistent copy → /data/backup.db
@@ -195,6 +196,49 @@ npx wrangler deploy
   Coming from 2.3 or older: deploy first, then apply `0003_no_recovery_key.sql` right away. After
   changing anything in `public/`, bump `CACHE_VERSION` in `public/sw.js`.
 
+### Backup
+
+Both ways can be backed up the same way, from another machine, without an account anywhere: the
+server hands its database out page by page to whoever holds the secret `BACKUP_TOKEN`, and
+`scripts/backup-pull.sh` (bash, curl and gzip only, so a NAS will do) writes one file per run.
+
+1. Set a token on the server, a different value than `STATS_TOKEN`: in `.env` (`BACKUP_TOKEN=…`,
+   then `docker compose up -d`), or `openssl rand -base64 32 | npx wrangler secret put BACKUP_TOKEN`.
+   Without it `GET /api/admin/export` answers `404` like an unknown route; so does a wrong token, and
+   10 wrong tries per network and hour are allowed, then only 404s.
+2. On the backup machine, put the same token alone into a file only you can read (`chmod 600`) and
+   run the script nightly, from cron for example:
+
+   ```sh
+   ZEROPUNCH_URL=https://punch.example.com ZEROPUNCH_TOKEN_FILE=/root/.zeropunch-token \
+   ZEROPUNCH_BACKUP_DIR=/backup/zeropunch scripts/backup-pull.sh        # --keep 30 is the default
+   ```
+
+   Each run writes `zeropunch-YYYY-MM-DD-HHMM.ndjson.gz` (UTC, mode 600) and then removes the oldest
+   of its own files beyond `--keep`. Any error ends it with a message and a non-zero exit code, and
+   then nothing is removed. A pull that finds no accounts while the newest backup has some is refused
+   too (`--allow-empty` if that is really so). The token is never on a command line.
+
+- **Keep the files private.** Nothing in them can be read: accounts are HMACs, records ciphertext.
+  But they hold the wrapped keys and auth hashes, so someone with a copy and `PEPPER` could guess
+  passphrases offline.
+- **In a backup:** the tables `users` and `records`, every column as stored. **Not in it:** sessions
+  (every device logs in again after a restore), rate-limit counters, spent proof-of-work challenges
+  and the remembered sessions of deleted accounts: all short-lived, rebuilt by the server.
+- **Useless without `PEPPER`:** every account id and auth hash depends on it. Restore with the same one.
+- **Restore** into a fresh database (it never writes into an existing non-empty target):
+
+  ```sh
+  node scripts/backup-restore.mjs zeropunch-….ndjson.gz --sqlite zeropunch.db   # Docker: stop the container, put it into the volume as /data/zeropunch.db (uid 1000)
+  node scripts/backup-restore.mjs zeropunch-….ndjson.gz --sql restore.sql      # Cloudflare: then, on an empty, migrated database:
+  npx wrangler d1 execute zeropunch --remote --file restore.sql
+  ```
+
+  A backup is not one snapshot (records are read after the accounts): the restore drops records
+  whose account is not in it and makes each account's counters fit its records. It needs Node.js only.
+- **Limit:** devices do not send again the punches they made after the backup that was restored:
+  on the server those are lost. Restore the newest backup.
+
 ### Variables and secrets
 
 | Name | Kind | Purpose |
@@ -205,6 +249,7 @@ npx wrangler deploy
 | `REG_GLOBAL_DAY` | var | registrations per day above which the proof of work gets harder, default `1000` |
 | `REG_GLOBAL_MAX_DAY` | var | hard ceiling of registrations per day overall, default `5000` |
 | `STATS_TOKEN` | secret, optional | bearer token for `GET /api/admin/stats`; without it the route answers 404 |
+| `BACKUP_TOKEN` | secret, optional | bearer token for `GET /api/admin/export` (the backup, see «Backup»), another value than `STATS_TOKEN`; without it the route answers 404 |
 | `DB` | D1 binding | database `zeropunch` |
 | `ASSETS` | assets binding | `public/` |
 

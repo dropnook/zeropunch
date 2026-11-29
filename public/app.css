@@ -954,6 +954,8 @@ dialog h2 { margin-top: 0; }
 .set-nav.stuck { border-bottom-color: var(--line); }
 .set-nav::-webkit-scrollbar { display: none; }
 .set-nav .btn { flex: none; white-space: nowrap; }
+/* the section in view: its button is filled (the weight stays, so no button changes its width) */
+.set-nav .btn[aria-current] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 @media (min-width: 720px) {
   .set-nav { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; }
 }

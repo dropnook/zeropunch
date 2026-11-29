@@ -46,6 +46,8 @@ export function limits(env) {
     writesPerDay: { name: 'wd', max: 1000, win: DAY },
     // Unauthorised requests (no, a malformed or a wrong token) on /api/admin/stats per client network.
     statsFail: { name: 'sf', max: 10, win: HOUR },
+    // The same for /api/admin/export (the backup), with its own counter.
+    backupFail: { name: 'bf', max: 10, win: HOUR },
     settingsPerDay: { name: 'sd', max: 200, win: DAY },
   };
 }

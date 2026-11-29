@@ -262,8 +262,8 @@ export const DICT = {
     install_android_4: 'Confirm with “Install”. {app} now has its own icon.',
     h_privacy: 'Privacy',
     privacy_text:
-      'Your punches are encrypted on this device; the server stores only fixed-size ciphertext, a keyed hash of your username and hashes of your login keys. ' +
-      'It does see when encrypted records arrive, and uses your IP address only briefly to limit abuse – it is not stored. ' +
+      'Your punches are encrypted on this device; the server stores only fixed-size ciphertext, a keyed hash of your username, hashes of your login keys and your master key, wrapped so that only your password opens it. ' +
+      'It does see when encrypted records arrive; your IP address it keeps only as a keyed hash in abuse counters, deleted within two days. ' +
       'Punches are deleted {months} months after their time; an account not used for {idle} days is deleted with everything in it. ' +
       'Like with any web app, you have to trust the JavaScript this server delivers; the source code is public. ' +
       'Nobody can reset a lost password – not even us: the punches can then no longer be read by anyone.',
@@ -518,7 +518,7 @@ export const DICT = {
     punch_stamp: 'Clock',
     punch_inout: 'Punch in/out',
     h_fx: 'Punch animation',
-    fx_hint: 'A short picture when you punch: stamping through the ages, from the sundial to the phone. Decoration only, the punch is saved first. Choose one to see it.',
+    fx_hint: 'A short picture when you punch: stamping through the ages from the sundial to the phone, or a scene in homage to a film. Decoration only, the punch is saved first. Choose one to see it.',
     fx_reduced: 'Your device asks for reduced motion: no animation is shown.',
     fx_random: 'Random: all',
     'fx_random-film': 'Random: film homages',
@@ -860,8 +860,8 @@ export const DICT = {
     install_android_4: 'Bestätige mit «Installieren». {app} hat jetzt ein eigenes Symbol.',
     h_privacy: 'Datenschutz',
     privacy_text:
-      'Deine Punches werden auf diesem Gerät verschlüsselt; der Server speichert nur Pakete fester Grösse, einen HMAC deines Benutzernamens und Hashes deiner Anmelde-Schlüssel. ' +
-      'Er sieht, wann verschlüsselte Pakete ankommen, und nutzt deine IP-Adresse nur kurz gegen Missbrauch – gespeichert wird sie nicht. ' +
+      'Deine Punches werden auf diesem Gerät verschlüsselt; der Server speichert nur Pakete fester Grösse, einen HMAC deines Benutzernamens, Hashes deiner Anmelde-Schlüssel und deinen Hauptschlüssel, so verpackt, dass nur dein Passwort ihn öffnet. ' +
+      'Er sieht, wann verschlüsselte Pakete ankommen; deine IP-Adresse behält er nur als HMAC in Zählern gegen Missbrauch, höchstens zwei Tage lang. ' +
       'Punches werden {months} Monate nach ihrem Zeitpunkt gelöscht; ein Konto, das {idle} Tage nicht benutzt wird, samt Inhalt. ' +
       'Wie bei jeder Web-App musst du dem JavaScript trauen, das dieser Server ausliefert; der Quelltext ist öffentlich. ' +
       'Ein verlorenes Passwort kann niemand zurücksetzen – auch wir nicht: die Punches kann dann niemand mehr lesen.',
@@ -1116,7 +1116,7 @@ export const DICT = {
     punch_stamp: 'Stempeln',
     punch_inout: 'Punch in/out',
     h_fx: 'Punch-Animation',
-    fx_hint: 'Ein kurzes Bild beim Punchen: Stempeln durch die Zeiten, von der Sonnenuhr bis zum Handy. Nur Dekoration, der Punch ist vorher gespeichert. Wähle eine, um sie zu sehen.',
+    fx_hint: 'Ein kurzes Bild beim Punchen: Stempeln durch die Zeiten von der Sonnenuhr bis zum Handy, oder eine Szene als Hommage an einen Film. Nur Dekoration, der Punch ist vorher gespeichert. Wähle eine, um sie zu sehen.',
     fx_reduced: 'Dein Gerät wünscht weniger Bewegung: es wird keine Animation gezeigt.',
     fx_random: 'Zu\u00ADfällig: alle',
     'fx_random-film': 'Zu\u00ADfällig: Film-Hom\u00ADmagen',

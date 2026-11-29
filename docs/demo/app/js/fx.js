@@ -40,6 +40,8 @@ export function createFxRunner(deps) {
 
   return {
     cancel,
+    /** Resolves when the animation that is playing has ended (at once without one, or when it was cancelled). */
+    done: () => Promise.resolve(/** @type {any} */ (running)?.done).then(() => {}, () => {}),
     /**
      * After a punch was written: play what the setting says. Resolves to the name played, or null.
      * @param {unknown} setting settings.fx @param {{ anchor: HTMLElement, time: string, user?: string }} o

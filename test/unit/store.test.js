@@ -837,7 +837,7 @@ describe('badge reminder', () => {
     expect(badgeDue({ badge: 0, badgeAt: '2026-01-01' }, '2026-11-26', 1)).toBe(false);
     expect(badgeDue(s, '2026-11-25', 1)).toBe(false); // 24 days
     expect(badgeDue(s, '2026-11-26', 1)).toBe(true); // 25 days
-    expect(badgeDue(s, '2026-11-26', 2)).toBe(false); // not the first punch
+    expect(badgeDue(s, '2026-11-26', 2)).toBe(true); // not answered yet: it stays due after the first punch
     expect(badgeDue(s, '2026-11-26', 0)).toBe(false);
   });
 

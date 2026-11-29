@@ -52,14 +52,16 @@ export function badgeDays(value) {
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const dayDiff = (/** @type {string} */ a, /** @type {string} */ b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 /**
- * Whether the badge reminder shows now: switched on, this is the day's first punch, and the last
- * reminder (settings.badgeAt; set to the day it was switched on) is at least `badge` calendar days
- * back. A day without a punch shows nothing, so the reminder simply comes with the next first punch.
+ * Whether the badge reminder is due: switched on, a punch was made today, and the last reminder that
+ * was answered with «OK» (settings.badgeAt; set to the day it was switched on) is at least `badge`
+ * calendar days back. It stays due until it is answered: a reminder nobody saw (the app closed, the
+ * page reloaded) comes again when the app opens, and with the first punch of the next day.
+ * A day without a punch shows nothing.
  * @param {{ badge?: unknown, badgeAt?: unknown }} settings @param {string} today "YYYY-MM-DD" @param {number} punchesToday including the punch just made
  */
 export function badgeDue(settings, today, punchesToday) {
   const days = badgeDays(settings.badge);
-  if (!days || punchesToday !== 1) return false;
+  if (!days || !(punchesToday >= 1)) return false;
   const at = String(settings.badgeAt || '');
   if (!DAY_RE.test(at)) return true;
   const d = dayDiff(at, today);

@@ -104,7 +104,7 @@ import {
   DAY_HALVES,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.30-2';
+export const APP_VERSION = '2026.11.30-3';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -920,6 +920,7 @@ function renderStart() {
   const tz = localTz();
   const cur = currentState(st.list(), now, tz, st.dayStart, oldestLogicalDay(now, tz, st.dayStart));
   renderDayView(st, now, tz);
+  if (!punchBusy) badgeReminder(st, 600); // one that was not answered yet
   const d = new Date(now);
   const p2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
   $('#o-clock').textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
@@ -1046,12 +1047,20 @@ async function doPunch() {
     // at the animation's impact, or (no animation) right away as a plain short vibration.
     const now = Date.now();
     const out = !currentState(state.store.list(), now, localTz(), state.store.dayStart).in;
-    void fx.punch(state.store.settings.fx, { anchor: btn, time: timeOfDay(entry.ts, entry.tz), user: state.username || '', out });
+    const st = state.store;
+    // The badge reminder waits for the animation to end (a film scene runs nearly 3 s).
+    punchBusy = true;
+    void fx
+      .punch(st.settings.fx, { anchor: btn, time: timeOfDay(entry.ts, entry.tz), user: state.username || '', out })
+      .then(() => fx.done())
+      .then(() => {
+        punchBusy = false;
+        badgeReminder(st, 300);
+      });
     const dir = directions(state.store.list(), state.store.dayStart).get(entry.id) === 'out' ? t('dir_out') : t('dir_in');
     // No banner: the new chip in the day view glows for a moment. Screen readers hear the same line.
     $('#o-punched').textContent = t('punched', { time: timeOfDay(entry.ts, entry.tz), dir });
     glowChip(entry.id);
-    badgeReminder(state.store);
     return true;
   } catch (err) {
     toast(message(err));
@@ -1122,15 +1131,19 @@ function closeLinkTab() {
       historyLength: history.length,
     });
   if (!openedByPunchLink || !st.settings.linkPunch || st.outbox) return;
-  window.setTimeout(() => {
-    // The badge reminder came up meanwhile: it stays; the tab closes once it is dismissed.
+  const attempt = (/** @type {number} */ n) => {
+    // The animation still plays, or the badge reminder is about to come up (it waits for the
+    // animation's end): look again shortly, so the tab never closes under a reminder.
+    if ((punchBusy || badgeTimer) && n < 12) return void window.setTimeout(attempt, 500, n + 1);
+    // The badge reminder is up: it stays; the tab closes once it is dismissed.
     const badge = /** @type {HTMLDialogElement} */ ($('#dlg-badge'));
     if (badge.open) {
       badge.addEventListener('close', () => window.setTimeout(() => can() && tryClose(), 300), { once: true });
       return;
     }
     if (can()) tryClose();
-  }, 2200);
+  };
+  window.setTimeout(attempt, 2200, 0);
 }
 
 function tryClose() {
@@ -1178,22 +1191,35 @@ async function askLinkPunch() {
   dlg.showModal();
 }
 
+/** A punch animation is playing: the badge reminder waits for its end. */
+let punchBusy = false;
+let badgeTimer = 0;
+/** The day the reminder was answered on this device (until the saved setting says so too). */
+let badgeAnswered = '';
+
 /**
- * After a punch: the badge reminder, when it is due (store.js badgeDue). It waits for the punch
- * animation, and the day is noted when the note is on the screen, so it shows once.
- * @param {Store} st
+ * The badge reminder, when it is due (store.js badgeDue): after a punch, and whenever the start screen
+ * is drawn, so one that nobody answered comes back (the app was closed or reloaded before «OK»). The
+ * day is noted only when «OK» is tapped (the dialog's submit handler).
+ * @param {Store} st @param {number} delay ms
  */
-function badgeReminder(st) {
+function badgeReminder(st, delay) {
   const now = Date.now();
   const tz = localTz();
   const today = logicalDay(now, tz, st.dayStart);
+  if (badgeAnswered === today || badgeTimer) return;
   if (!badgeDue(st.settings, today, currentState(st.list(), now, tz, st.dayStart).punchesToday)) return;
-  window.setTimeout(() => {
-    if (state.store !== st) return;
-    const dlg = /** @type {HTMLDialogElement} */ ($('#dlg-badge'));
-    if (!dlg.open) dlg.showModal();
-    st.saveSettings({ badgeAt: today }).catch(() => {});
-  }, 1300);
+  const dlg = /** @type {HTMLDialogElement} */ ($('#dlg-badge'));
+  if (dlg.open) return;
+  badgeTimer = window.setTimeout(() => {
+    badgeTimer = 0;
+    // Another dialog is up, or the view changed: the next draw of the start screen tries again.
+    if (state.store !== st || state.tab !== 'start' || punchBusy || document.querySelector('dialog[open]')) return;
+    // Answered meanwhile (here or on another device)?
+    const day = logicalDay(Date.now(), localTz(), st.dayStart);
+    if (badgeAnswered === day || !badgeDue(st.settings, day, currentState(st.list(), Date.now(), localTz(), st.dayStart).punchesToday)) return;
+    dlg.showModal();
+  }, delay);
 }
 
 /** The punch just made: its chip glows once (CSS, not with reduced motion). */
@@ -3234,6 +3260,14 @@ function bindEvents() {
   });
 
   bindListButtons();
+  // The badge reminder counts as given once «OK» is tapped (Escape only puts it off). On submit, not
+  // on the dialog's close event: that one comes later, and a draw in between would bring it back.
+  $('#dlg-badge form').addEventListener('submit', () => {
+    const st = state.store;
+    if (!st) return;
+    badgeAnswered = logicalDay(Date.now(), localTz(), st.dayStart);
+    st.saveSettings({ badgeAt: badgeAnswered }).catch(() => {});
+  });
   // Settings and nerd view: the jump buttons scroll to their section (no #hash: the hash belongs to the
   // app's links), just below themselves: they stay at the top while the page scrolls (app.css .set-nav).
   const navs = $$('.set-nav');

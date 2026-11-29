@@ -1,6 +1,6 @@
 # Zeropunch – Konzept
 
-Stand 2026-11-29 · Version 2026.11.30-2
+Stand 2026-11-30 · Version 2026.11.30-3
 
 ## 1. Ziel
 

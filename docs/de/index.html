@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Zeropunch — eine Stempeluhr, die nichts über dich weiss</title>
-<meta name="description" content="Zeropunch ist eine Stempeluhr fürs Handy: ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Jeder Punch wird im Browser verschlüsselt. Der Server sieht nie eine Arbeitszeit. Keine Mail, kein echter Name. Frei und quelloffen.">
+<meta name="description" content="Zeropunch ist eine Stempeluhr fürs Handy: ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Jeder Punch wird im Browser verschlüsselt. Der Server sieht nie eine Arbeitszeit. Keine E-Mail, kein echter Name. Frei und quelloffen.">
 <link rel="canonical" href="https://zeropunch.dropnook.app/de/">
 <link rel="alternate" hreflang="en" href="https://zeropunch.dropnook.app/">
 <link rel="alternate" hreflang="de" href="https://zeropunch.dropnook.app/de/">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="Zeropunch">
 <meta property="og:locale" content="de_CH">
 <meta property="og:title" content="Zeropunch — eine Stempeluhr, die nichts über dich weiss">
-<meta property="og:description" content="Ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Im Browser verschlüsselt. Der Server sieht nie eine Arbeitszeit. Keine Mail, kein echter Name.">
+<meta property="og:description" content="Ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Im Browser verschlüsselt. Der Server sieht nie eine Arbeitszeit. Keine E-Mail, kein echter Name.">
 <meta property="og:url" content="https://zeropunch.dropnook.app/de/">
 <meta property="og:image" content="https://zeropunch.dropnook.app/social-preview.png">
 <meta property="og:image:width" content="1200">
@@ -37,7 +37,7 @@
    "@type": "WebApplication",
    "@id": "https://zeropunch.dropnook.app/de/#software",
    "name": "Zeropunch",
-   "description": "Zeropunch ist eine Zero-Knowledge-Stempeluhr fürs Handy: ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Jeder Punch wird im Browser verschlüsselt, bevor er das Gerät verlässt. Der Server sieht nie eine Arbeitszeit. Keine Mail-Adresse, kein echter Name.",
+   "description": "Zeropunch ist eine Zero-Knowledge-Stempeluhr fürs Handy: ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Jeder Punch wird im Browser verschlüsselt, bevor er das Gerät verlässt. Der Server sieht nie eine Arbeitszeit. Keine E-Mail-Adresse, kein echter Name.",
    "url": "https://zeropunch.app/",
    "sameAs": "https://zeropunch.dropnook.app/de/",
    "inLanguage": ["de", "en"],
@@ -81,7 +81,7 @@
     "CSV-Import aus dem eigenen Export von Zeropunch oder einer einfachen Liste mit Datum und Zeit oder Datum und Abwesenheit; die Datei wird nur auf dem Gerät gelesen",
     "Geht offline und lässt sich als App installieren; wie, zeigen die Einstellungen für iPhone, iPad und Android",
     "Im Browser verschlüsselt (AES-256-GCM); der Server sieht nie Zeiten, Notizen oder Einstellungen",
-    "Keine Mail, kein echter Name: nur Benutzername und Passwort"
+    "Keine E-Mail, kein echter Name: nur Benutzername und Passwort"
    ]
   },
   {
@@ -218,7 +218,7 @@
     <div class="hero-text">
       <p class="kicker">Frei &amp; quelloffen · Zero Knowledge</p>
       <h1>Eine Stempeluhr, die <em>nichts</em> über dich weiss.</h1>
-      <p class="lead">Ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Jeder Punch wird auf deinem Handy verschlüsselt. Der Server sieht nie eine Arbeitszeit. Keine Mail-Adresse, kein echter Name.</p>
+      <p class="lead">Ein Knopf, «Punch in/out», und eine Liste deiner Zeiten. Jeder Punch wird auf deinem Handy verschlüsselt. Der Server sieht nie eine Arbeitszeit. Keine E-Mail-Adresse, kein echter Name.</p>
       <div class="ctas">
         <a class="btn" href="https://zeropunch.app/">Zeropunch öffnen</a>
         <a class="btn ghost" href="https://github.com/dropnook/zeropunch">Quelltext auf GitHub</a>
@@ -362,7 +362,7 @@
     <ul class="checks">
       <li><b>Du musst dem JavaScript trauen, das der Server ausliefert.</b> Wie bei jeder Web-App, die im Browser verschlüsselt: Ein gekaperter Server könnte Code schicken, der dein Passwort verrät. Dagegen hilft: kein Fremdcode, eine strenge Content Security Policy, kein Build-Schritt, öffentlicher Quelltext.</li>
       <li><b>Die Ankunftszeit ist sichtbar.</b> Wer live stempelt, schickt in dem Moment ein Paket. Der Betreiber könnte so deine Zeiten erraten. Ohne Netz gestempelt geht das Paket erst später.</li>
-      <li><b>Ein verlorenes Passwort ist verloren.</b> Keine Hintertür, kein Zurücksetzen per Mail. Die Punches bleiben unlesbar, und das Konto wird nach 61 Tagen ohne Nutzung gelöscht.</li>
+      <li><b>Ein verlorenes Passwort ist verloren.</b> Keine Hintertür, kein Zurücksetzen per E-Mail. Die Punches bleiben unlesbar, und das Konto wird nach 61 Tagen ohne Nutzung gelöscht.</li>
       <li><b>Benutzernamen sind nicht geheim.</b> Beim Registrieren erfährt man, ob ein Name vergeben ist. Wähle einen, der dich nicht verrät.</li>
       <li><b>Ein langes Passwort zählt.</b> Wer Datenbank und Server-Geheimnis hätte, könnte Passwörter offline raten, mit 600 000 PBKDF2-Runden pro Versuch.</li>
     </ul>
@@ -371,7 +371,7 @@
 
 <section id="account" class="band">
   <div class="wrap">
-    <h2>Keine Mail, <em>kein echter Name</em></h2>
+    <h2>Keine E-Mail, <em>kein echter Name</em></h2>
     <p class="sub">Ein Konto besteht aus zwei Dingen. Das zweite kennst nur du.</p>
     <ol class="steps">
       <li><h3>Ein Benutzername</h3><p>3–32 Zeichen, <code>a–z 0–9 . _ -</code>. Kein echter Name nötig, besser keiner.</p></li>

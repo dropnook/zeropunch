@@ -37,7 +37,10 @@ describe('nerd statistics', () => {
     expect(n.longest).toEqual({ day: '2026-11-23', ms: 9 * H });
     expect(n.bestRun).toBe(3); // Thu, Fri, (weekend), Mon
     expect(n.rules.pause).toBe(1); // Monday: 9 h without a break
-    expect(n.weekdays[0]).toEqual({ days: 1, median: 9 * H, lunch: null, lunchAt: null }); // Monday: no break
+    expect(n.weekdays[0]).toEqual({ days: 1, median: 9 * H, first: 9 * 60, last: 18 * 60, lunch: null, lunchAt: null }); // Monday: no break
+    // each weekday's own first and last punch (the heatmap's «whole day» line)
+    expect(n.weekdays[4]).toMatchObject({ first: 7 * 60, last: 16 * 60 });
+    expect(n.weekdays[1]).toMatchObject({ days: 0, first: null, last: null });
     // the lunch break: the longest break of the day, its length and start (median)
     expect(n.medianLunchAt).toBe(11.5 * 60); // Thursday from 12:00, Friday from 11:00
     expect(n.weekdays[3]).toMatchObject({ lunch: 30 * 60_000, lunchAt: 12 * 60 });

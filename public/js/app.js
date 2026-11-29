@@ -104,7 +104,7 @@ import {
   DAY_HALVES,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.29-1';
+export const APP_VERSION = '2026.11.30';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -1739,6 +1739,17 @@ async function renderNerd() {
   const section = (/** @type {string} */ id, /** @type {any[]} */ ...kids) => h('section', { class: 'nerd-sec stack', id }, kids);
 
   if (state.tab !== 'nerd') return;
+  // The bar charts: a tap on a bar writes its week or month above the chart (a phone has no hover).
+  const barInfo = () => h('p', { class: 'heat-info', 'aria-live': 'polite' }, t('bar_tap'));
+  const weekInfo = barInfo();
+  const monthInfo = barInfo();
+  /** @param {{ sum: number, credit: number }} x sum = worked + credit */
+  const barParts = (x) => (x.credit > 0 ? h('small', {}, t('bar_parts', { worked: formatDur(x.sum - x.credit), credit: formatDur(x.credit) })) : null);
+  const pickWeek = (/** @type {{ start: string, week: number, sum: number, credit: number }} */ w) =>
+    fill(weekInfo, t('bar_week_of', { w: w.week, dur: formatDur(w.sum), h: num(target) }), h('small', {}, t('period_range', { from: shortDate(w.start), to: shortDate(addDays(w.start, 6)) })), barParts(w));
+  const monthLong = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const pickMonth = (/** @type {{ start: string, sum: number, target: number, credit: number }} */ m) =>
+    fill(monthInfo, t('bar_month_title', { month: monthLong.format(Date.UTC(+m.start.slice(0, 4), +m.start.slice(5, 7) - 1, 15)), dur: formatDur(m.sum), target: formatDur(m.target) }), barParts(m));
   const periodSelect = h(
     'label',
     { class: 'nerd-period' },
@@ -1782,9 +1793,11 @@ async function renderNerd() {
       'nerd-charts',
       h('h2', {}, t('h_weekhours')),
       // Bars: worked time plus the absence credit (what counts against the target).
-      weekBars(weeklyHours(days, today, 13, credits).map((w) => ({ ...w, sum: w.sum + w.credit })), target),
+      weekInfo,
+      weekBars(weeklyHours(days, today, 13, credits).map((w) => ({ ...w, sum: w.sum + w.credit })), target, pickWeek),
       h('h2', {}, t('h_monthhours')),
-      monthBars(monthlyHours(days, today, RETENTION_MONTHS, target, credits).map((x) => ({ ...x, sum: x.sum + x.credit }))),
+      monthInfo,
+      monthBars(monthlyHours(days, today, RETENTION_MONTHS, target, credits).map((x) => ({ ...x, sum: x.sum + x.credit })), pickMonth),
     ),
 
     section(
@@ -1860,7 +1873,7 @@ async function renderNerd() {
       h('p', { class: 'hint' }, t('absent_hint', { n: workDaysInRange })),
     ),
 
-    section('nerd-heat', ...heatSection(rangeDays, rangeFrom, rangeTo, now, target, s.heat)),
+    section('nerd-heat', ...heatSection(rangeDays, rangeFrom, rangeTo, now, target, s.heat, n.weekdays)),
 
     section(
       'nerd-tech',
@@ -2078,8 +2091,10 @@ function nerdPeriod(key, today) {
  * @param {import('./time.js').Day[]} rangeDays the range's days, withAbsences()
  * @param {string} rangeFrom @param {string} today @param {number} now @param {number} target weekHours
  * @param {number[][]} punchHeat punches per weekday and hour (time.js stats)
+ * @param {{ days: number, median: number | null, first: number | null, last: number | null, lunch: number | null, lunchAt: number | null }[]} weekdays
+ *   the typical day of each weekday (nerdStats): a picked hour also says how its whole day looks
  */
-function heatSection(rangeDays, rangeFrom, today, now, target, punchHeat) {
+function heatSection(rangeDays, rangeFrom, today, now, target, punchHeat, weekdays) {
   const mode = state.heatMode;
   const wd = t('wd').split(',');
   const p2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -2087,7 +2102,7 @@ function heatSection(rangeDays, rangeFrom, today, now, target, punchHeat) {
   /** @param {{ title: string }} c */
   const pick = (c) => {
     const [head, ...rest] = c.title.split('\n');
-    fill(info, head, rest.length ? h('small', {}, rest.join(' ')) : null);
+    fill(info, head, ...rest.map((line) => h('small', {}, line)));
   };
   // Hour views: only the hours with something in them (and one around), at least eight, so the cells are
   // wide enough to read on a phone.
@@ -2201,7 +2216,12 @@ function heatSection(rangeDays, rangeFrom, today, now, target, punchHeat) {
           const hr = sp.a + i;
           const lvl = m === 0 ? 0 : Math.min(5, Math.ceil(m / 12));
           const head = t(breaks ? 'heat_breaks_title' : 'heat_presence_title', { day: label, h: p2(hr), h2: p2((hr + 1) % 24), m });
-          return { cls: lvl ? `mx-p${lvl}` : '', text: m ? String(m) : '', strong: lvl >= 4, title: `${head}\n${tn('heat_presence_days', p.days[w])}` };
+          // The hour alone says little: the line below it is the weekday as a whole.
+          const x = weekdays[w];
+          const whole = breaks
+            ? x.lunch != null && x.lunchAt != null ? t('heat_lunch_line', { day: label, m: toMin(x.lunch) ?? 0, at: minutesToClock(x.lunchAt) }) : null
+            : x.first != null && x.last != null && x.median != null ? t('heat_day_line', { day: label, from: minutesToClock(x.first), to: minutesToClock(x.last), dur: formatDur(x.median) }) : null;
+          return { cls: lvl ? `mx-p${lvl}` : '', text: m ? String(m) : '', strong: lvl >= 4, title: [head, whole, tn('heat_presence_days', p.days[w])].filter(Boolean).join('\n') };
         }),
       })),
       cellW: cellW(sp),

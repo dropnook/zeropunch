@@ -775,6 +775,9 @@ dialog h2 { margin-top: 0; }
 .chart:not(.matrix) .axis { font-size: 9px; }
 .chart .bar { fill: var(--accent); opacity: 0.75; }
 .chart .bar-ok { fill: var(--pos); opacity: 0.9; }
+/* A bar's tap area is its whole column; the picked bar gets an outline. */
+.chart .bar-hit { fill: transparent; cursor: pointer; outline: none; }
+.chart .bar.picked, .chart .bar:has(+ .bar-hit:focus-visible) { stroke: var(--fg); stroke-width: 1.2; opacity: 1; }
 .chart .target { stroke: var(--out); stroke-width: 1.5; stroke-dasharray: 4 3; }
 
 .kv { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 6px 12px; margin: 0; }
@@ -983,7 +986,7 @@ dialog h2 { margin-top: 0; }
 .mx-r2 { fill: color-mix(in srgb, var(--neg) 50%, var(--surface-2)); }
 .mx-r3 { fill: color-mix(in srgb, var(--neg) 80%, var(--surface-2)); }
 .mx-g3 + .mx-t, .mx-r3 + .mx-t { fill: var(--bg); font-weight: 700; }
-.heat-info { min-height: 2.6em; margin: 0; font-weight: 600; }
+.heat-info { min-height: 4em; margin: 0; font-weight: 600; }
 .heat-info small { display: block; font-weight: 400; color: var(--muted); }
 .seg.seg4 { grid-template-columns: repeat(4, 1fr); }
 .seg4 .seg-btn { padding-left: 2px; padding-right: 2px; font-size: 0.82rem; }

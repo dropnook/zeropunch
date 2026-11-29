@@ -52,6 +52,9 @@ export function nerdStats(days, rule) {
   /** @type {number[]} */ const lunchAt = [];
   /** @type {number[][]} */ const lunchByWd = Array.from({ length: 7 }, () => []);
   /** @type {number[][]} */ const lunchAtByWd = Array.from({ length: 7 }, () => []);
+  // The typical day of each weekday: its first and last punch (minutes after midnight).
+  /** @type {number[][]} */ const firstByWd = Array.from({ length: 7 }, () => []);
+  /** @type {number[][]} */ const lastByWd = Array.from({ length: 7 }, () => []);
   for (const d of worked) {
     const f = minutesOf(d.punches[0], d.day);
     const l = minutesOf(d.punches[d.punches.length - 1], d.day);
@@ -62,6 +65,8 @@ export function nerdStats(days, rule) {
     if (!longest || d.sum > longest.ms) longest = { day: d.day, ms: d.sum };
     if (!d.running && !d.open && (!shortest || d.sum < shortest.ms)) shortest = { day: d.day, ms: d.sum };
     byWeekday[weekday(d.day)].push(d.sum);
+    firstByWd[weekday(d.day)].push(f);
+    lastByWd[weekday(d.day)].push(l);
     // Breaks: the gaps between the day's complete pairs (a day of one pair has none).
     const ok = d.pairs.filter((p) => p.status === 'ok').sort((a, b) => a.start - b.start);
     if (ok.length > 1) {
@@ -128,7 +133,7 @@ export function nerdStats(days, rule) {
     medianLunchAt: median(lunchAt),
     breakDays: breaksTotal.length,
     medianPunches: median(worked.map((d) => d.punches.length)),
-    weekdays: byWeekday.map((a, w) => ({ days: a.length, median: median(a), lunch: median(lunchByWd[w]), lunchAt: median(lunchAtByWd[w]) })),
+    weekdays: byWeekday.map((a, w) => ({ days: a.length, median: median(a), first: median(firstByWd[w]), last: median(lastByWd[w]), lunch: median(lunchByWd[w]), lunchAt: median(lunchAtByWd[w]) })),
     bestRun: best,
     weekendDays: worked.filter((d) => weekday(d.day) >= 5 || (d.absences || []).some(isHoliday)).length,
     rules: {

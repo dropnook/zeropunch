@@ -10,8 +10,9 @@ const H = 3600_000;
  * Hours per week as bars, target as a line.
  * @param {{ start: string, week: number, sum: number }[]} weeks oldest first
  * @param {number} targetHours
+ * @param {(week: any) => void} [onPick] a tap or Enter on a week's column (the whole column, so an empty week can be picked too)
  */
-export function weekBars(weeks, targetHours) {
+export function weekBars(weeks, targetHours, onPick) {
   const W = 320, Hh = 160, padL = 28, padB = 22, padT = 8;
   const max = Math.max(targetHours * 1.15, ...weeks.map((w) => w.sum / H), 1);
   const plotH = Hh - padB - padT;
@@ -45,6 +46,7 @@ export function weekBars(weeks, targetHours) {
     });
     bar.append(s('title', {}, t('bar_title', { w: w.week, dur: formatDur(w.sum) })));
     svg.append(bar);
+    if (onPick) svg.append(hit(svg, bar, padL + i * bw, padT, bw, plotH, () => onPick(w)));
     if (i % 2 === weeks.length % 2 || weeks.length <= 8) {
       svg.append(s('text', { x: x + bw * 0.35, y: Hh - 6, class: 'axis', 'text-anchor': 'middle' }, String(w.week)));
     }
@@ -57,8 +59,9 @@ export function weekBars(weeks, targetHours) {
  * Hours per calendar month as bars; each month's own target (its workdays) as a short tick on the bar.
  * Labels: the month's narrow name (J F M …), the full name with year in the tooltip.
  * @param {{ month: string, start: string, sum: number, target: number }[]} months oldest first
+ * @param {(month: any) => void} [onPick] a tap or Enter on a month's column
  */
-export function monthBars(months) {
+export function monthBars(months, onPick) {
   const W = 320, Hh = 150, padL = 32, padB = 22, padT = 8;
   const max = Math.max(...months.map((m) => Math.max(m.sum, m.target * 1.1) / H), 1);
   const plotH = Hh - padB - padT;
@@ -83,10 +86,24 @@ export function monthBars(months) {
     const bar = s('rect', { x, y: top, width: bw * 0.7, height: Math.max(0, padT + plotH - top), rx: 2, class: ok ? 'bar bar-ok' : 'bar' });
     bar.append(s('title', {}, t('bar_month_title', { month: full.format(date(m.start)), dur: formatDur(m.sum), target: formatDur(m.target) })));
     svg.append(bar);
+    if (onPick) svg.append(hit(svg, bar, padL + i * bw, padT, bw, plotH, () => onPick(m)));
     if (m.target > 0) svg.append(s('line', { x1: x - 1, x2: x + bw * 0.7 + 1, y1: y(m.target / H), y2: y(m.target / H), class: 'target' }));
     svg.append(s('text', { x: x + bw * 0.35, y: Hh - 6, class: 'axis', 'text-anchor': 'middle' }, narrow.format(date(m.start))));
   });
   return svg;
+}
+
+/**
+ * The tap area of one bar: its whole column, invisible, with the keyboard focus. Picking marks the bar.
+ * @param {SVGElement} svg @param {SVGElement} bar @param {number} x @param {number} y @param {number} w @param {number} hgt @param {() => void} pick
+ */
+function hit(svg, bar, x, y, w, hgt, pick) {
+  const go = () => {
+    svg.querySelectorAll('.bar.picked').forEach((b) => b.classList.remove('picked'));
+    bar.classList.add('picked');
+    pick();
+  };
+  return s('rect', { x, y, width: w, height: hgt, class: 'bar-hit', tabindex: '0', onclick: go, onkeydown: (/** @type {KeyboardEvent} */ e) => e.key === 'Enter' && go() });
 }
 
 /**
@@ -112,7 +129,12 @@ export function matrix(o) {
     r.cells.forEach((c, ci) => {
       if (!c) return;
       const x = padL + ci * (o.cellW + gap);
-      const pick = () => o.onPick && o.onPick(c);
+      const pick = () => {
+        if (!o.onPick) return;
+        svg.querySelectorAll('.mx.picked').forEach((x) => x.classList.remove('picked'));
+        g.classList.add('picked');
+        o.onPick(c);
+      };
       const g = s('g', { class: 'mx', tabindex: o.onPick ? '0' : null, onclick: pick, onkeydown: (/** @type {KeyboardEvent} */ e) => e.key === 'Enter' && pick() });
       const rect = s('rect', { x, y, width: o.cellW, height: o.cellH, rx: 2, class: `mx-c ${c.cls}` });
       rect.append(s('title', {}, c.title));

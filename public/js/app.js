@@ -104,7 +104,7 @@ import {
   DAY_HALVES,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.29';
+export const APP_VERSION = '2026.11.29-1';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 

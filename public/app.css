@@ -91,11 +91,14 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* manipulation: no double-tap zoom anywhere (quick taps on buttons, charts and text zoomed the app);
+   pinch zoom stays for whoever needs it. Every element says it itself: WebKit drops an inherited
+   touch-action at each scroll container (body with overflow-x: hidden, the sheets, the jump bars),
+   so the rule on html alone reached almost nothing on an iPhone. */
+*, *::before, *::after, ::backdrop { touch-action: manipulation; }
 [hidden] { display: none !important; }
 
-/* manipulation: no double-tap zoom anywhere (quick taps on buttons and charts zoomed the app);
-   pinch zoom stays for whoever needs it. */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Text size (settings, «A A A»; kept on the device): every font size is in rem, so this scales all
    text; animations, charts and the tab bar keep their own size. The small size is the default. */
 html { font-size: 100%; }

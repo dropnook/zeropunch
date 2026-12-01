@@ -535,6 +535,30 @@
       </form>
     </dialog>
 
+    <!-- The balance as of a fixed day («Saldo per Stichtag»): one per account (js/app.js openCarryDialog) -->
+    <dialog id="dlg-carry" class="sheet" aria-labelledby="dlg-carry-title">
+      <form id="f-carry" class="stack" method="dialog" novalidate>
+        <h2 id="dlg-carry-title" data-i18n="carry_title"></h2>
+        <p class="hint" data-i18n="carry_explain"></p>
+        <div class="seg" role="radiogroup" data-i18n-aria="carry_sign">
+          <label><input type="radio" name="carry-sign" value="+" checked> <span data-i18n="carry_plus"></span></label>
+          <label><input type="radio" name="carry-sign" value="-"> <span data-i18n="carry_minus"></span></label>
+        </div>
+        <div class="carry-amount">
+          <label for="i-carry-h" data-i18n="carry_hours"></label>
+          <label for="i-carry-m" data-i18n="carry_minutes"></label>
+          <input id="i-carry-h" type="number" inputmode="numeric" min="0" max="9999" step="1">
+          <input id="i-carry-m" type="number" inputmode="numeric" min="0" max="59" step="1">
+        </div>
+        <label for="i-carry-day" data-i18n="carry_day"></label>
+        <input id="i-carry-day" type="date" required>
+        <p class="error" id="e-carry" role="alert" hidden></p>
+        <button class="btn primary" type="submit" data-i18n="save"></button>
+        <button class="btn danger" type="button" id="b-carry-del" data-i18n="carry_remove" hidden></button>
+        <button class="btn ghost" type="button" id="b-carry-cancel" data-i18n="cancel"></button>
+      </form>
+    </dialog>
+
     <!-- Choose the period of a week or month sheet -->
     <dialog id="dlg-sheet" class="sheet" aria-labelledby="dlg-sheet-title">
       <form id="f-sheet" class="stack" method="dialog" novalidate>
@@ -569,6 +593,9 @@
         <input type="text" name="username" autocomplete="username" id="i-confirm-user" hidden>
         <label for="i-confirm-pass" id="l-confirm-pass" data-i18n="current_pass" hidden></label>
         <input id="i-confirm-pass" type="password" autocomplete="current-password" hidden>
+        <!-- An optional extra field of one confirmation (the import's balance as of a date, js/app.js confirmDialog opt.field) -->
+        <label for="i-confirm-extra" id="l-confirm-extra" hidden></label>
+        <input id="i-confirm-extra" type="text" autocomplete="off" hidden>
         <p class="error" id="e-confirm" role="alert" hidden></p>
         <button class="btn danger" type="submit" id="b-confirm-ok"></button>
         <button class="btn ghost" type="button" id="b-confirm-cancel" data-i18n="cancel"></button>

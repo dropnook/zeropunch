@@ -33,8 +33,12 @@ import {
   badgeNextDay,
   BADGE_DAYS_DEFAULT,
   isAbsence,
+  isCarry,
   isExpired,
   ABSENCE_AHEAD_DAYS,
+  carryOldestDay,
+  carryProblem,
+  CARRY_MAX_MIN,
 } from './store.js';
 import { deleteAccountWith, isWrongAuth, reloadBlocked, controllerWatch, linkPunchAsks, mayCloseLinkTab, nextPunchFrom, jumpAt } from './flow.js';
 import { createFxRunner } from './fx.js';
@@ -102,9 +106,12 @@ import {
   creditOfEach,
   halvesTaken,
   DAY_HALVES,
+  carryTotal,
+  endOfLastMonth,
+  parseSignedDur,
 } from './time.js';
 
-export const APP_VERSION = '2026.11.30-3';
+export const APP_VERSION = '2026.12.01';
 const MAIN_TABS = ['start', 'list', 'nerd', 'settings'];
 const FILE_PREFIX = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -299,15 +306,17 @@ async function calendarDaysLoaded(st, from, to) {
  * the first day with a punch or an absence (a holiday before it would move the start of the balance;
  * never before the retention bound) up to ABSENCE_AHEAD_DAYS ahead, like a planned absence. A holiday
  * on a Saturday or Sunday shows by its name and credits nothing (absenceCredit). The list ends at today
- * (`until`: today).
- * @param {Store} st @param {import('./time.js').Day[]} days from buildDays() @param {string} today @param {string} [until]
+ * (`until`: today). `from` starts the calendar's days earlier (only for the Total, see balanceBasis).
+ * @param {Store} st @param {import('./time.js').Day[]} days from buildDays() @param {string} today @param {string} [until] @param {string} [from]
  */
-function absencesWithCalendar(st, days, today, until = addDays(today, ABSENCE_AHEAD_DAYS)) {
+function absencesWithCalendar(st, days, today, until = addDays(today, ABSENCE_AHEAD_DAYS), from = '') {
   const own = st.absences();
   if (!st.settings.holidays) return own;
   let first = today;
   for (const d of days) if (d.day < first) first = d.day;
   for (const a of own) if (a.day < first) first = a.day;
+  // The Total counts every working day after its fixed day: the calendar's holidays from there on too.
+  if (from && from < first) first = from;
   const oldest = oldestLogicalDay(Date.now(), localTz(), st.dayStart);
   return own.concat(calendarDays(st, first < oldest ? oldest : first, until));
 }
@@ -432,6 +441,12 @@ function longDate(key) {
   return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d, 12));
 }
 
+/** «31.08.2026» / «31/08/2026»: a day with its year (the balance as of a date). @param {string} key "YYYY-MM-DD" */
+function fullDate(key) {
+  const { y, m, d } = parseDay(key);
+  return new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d, 12));
+}
+
 /** @param {string} key */
 function dayLabel(key) {
   const today = state.store ? state.store.dayOf(Date.now()) : dayKey(Date.now(), localTz());
@@ -445,7 +460,10 @@ function dayLabel(key) {
  * Confirm, optionally by typing a word and/or the passphrase. `submit` runs before the dialog closes
  * and gets the passphrase; an error text it returns is shown in the dialog, null closes it.
  * @param {string} title @param {string} text
- * @param {{ ok?: string, word?: string, pass?: boolean, submit?: (pass: string) => Promise<string | null> }} [opt]
+ * `field` adds one optional text field (its label, a placeholder and a check that returns an error text
+ * or null); its value goes to `onField` when the dialog is confirmed.
+ * @param {{ ok?: string, word?: string, pass?: boolean, submit?: (pass: string) => Promise<string | null>,
+ *   field?: { label: string, placeholder?: string, check: (v: string) => string | null, onField: (v: string) => void } }} [opt]
  */
 function confirmDialog(title, text, opt = {}) {
   const dlg = /** @type {HTMLDialogElement} */ ($('#dlg-confirm'));
@@ -462,6 +480,12 @@ function confirmDialog(title, text, opt = {}) {
   setError('e-confirm', null);
   field.hidden = label.hidden = !opt.word;
   pass.hidden = $('#l-confirm-pass').hidden = !opt.pass;
+  const extra = input('#i-confirm-extra');
+  extra.value = '';
+  extra.hidden = $('#l-confirm-extra').hidden = !opt.field;
+  $('#l-confirm-extra').textContent = opt.field ? opt.field.label : '';
+  extra.placeholder = opt.field?.placeholder || '';
+  extra.oninput = () => setError('e-confirm', null);
   if (opt.word) label.textContent = t('type_word', { word: opt.word });
   const ready = () => (!opt.word || wordMatches(field.value, /** @type {string} */ (opt.word))) && (!opt.pass || !!pass.value);
   ok.disabled = !ready();
@@ -475,6 +499,11 @@ function confirmDialog(title, text, opt = {}) {
     $('#f-confirm').onsubmit = async (e) => {
       e.preventDefault();
       if (ok.disabled) return;
+      if (opt.field) {
+        const bad = opt.field.check(extra.value);
+        if (bad) return setError('e-confirm', bad);
+        opt.field.onField(extra.value);
+      }
       if (!opt.submit) return done(true);
       // Checked before the dialog closes: a wrong passphrase is said in the dialog, to try again.
       ok.disabled = true;
@@ -586,6 +615,8 @@ async function enterApp(username, key) {
   store.addEventListener('sync', () => {
     renderSync();
     if (!store.syncing) reloadWhenIdle();
+    // A finished sync: the fixed day of the balance moves forward when due (store.js rollCarryIfDue).
+    if (!store.syncing) void maybeRollCarry(store);
   });
   store.addEventListener('gone', () => void accountGone());
   store.addEventListener('auth', () => ($('#banner-auth').hidden = !MAIN_TABS.includes(/** @type {string} */ ($('#app').dataset.view))));
@@ -1769,8 +1800,8 @@ async function renderNerd() {
   const inRange = days.filter((d) => d.day >= rangeFrom && d.day <= rangeTo);
   const s = stats(list, inRange);
   const fp = await db.kvGet('fingerprint').catch(() => null);
-  // Tombstones: deleted punches and deleted absences (an absence is always `del` for old clients).
-  const tomb = [...st.entries.values()].filter((e) => (isAbsence(e) ? e.gone : e.del)).length;
+  // Tombstones: deleted punches, absences and the balance as of a date (those two are always `del` for old clients).
+  const tomb = [...st.entries.values()].filter((e) => (isAbsence(e) || isCarry(e) ? e.gone : e.del)).length;
   const sample = [...st.raw].pop();
   const saldo = (/** @type {number} */ ms) => (ms >= 0 ? `+${formatDur(ms)}` : formatDur(ms));
   const dl = (/** @type {any[]} */ ...pairs) => h('dl', { class: 'kv' }, pairs);
@@ -1797,8 +1828,15 @@ async function renderNerd() {
   const yesNo = (/** @type {boolean | null | undefined} */ v) => (v == null ? '–' : t(v ? 'yes' : 'no'));
   const net = state.net;
   const section = (/** @type {string} */ id, /** @type {any[]} */ ...kids) => h('section', { class: 'nerd-sec stack', id }, kids);
+  // The balance as of a fixed day: only the «Total» card adds it (charts and statistics never do). It
+  // counts every working day after that day, so the holiday calendar must start there too.
+  const carry = st.carry;
+  const carryAbs = carry ? absencesWithCalendar(st, days, today, undefined, addDays(carry.day, 1)) : [];
+  const carried = carry ? carryTotal(carry, days, target, today, creditByDay(carryAbs, target), offByDay(carryAbs, target)) : { total: 0, carry: 0 };
 
   if (state.tab !== 'nerd') return;
+  // A fixed day that is due moves forward (quietly; the redraw after the write shows it).
+  void maybeRollCarry(st);
   // The bar charts: a tap on a bar writes its week or month above the chart (a phone has no hover).
   const barInfo = () => h('p', { class: 'heat-info', 'aria-live': 'polite' }, t('bar_tap'));
   const weekInfo = barInfo();
@@ -1845,8 +1883,19 @@ async function renderNerd() {
             h('span', { class: 'small' }, t('of_target', { worked: formatDur(b.worked + b.credit - b.off), target: formatDur(b.target - b.off) })),
           );
         }),
+        // «Total»: only with a balance as of a fixed day; the three cards above stay as they are (time.js carryTotal).
+        carry
+          ? h(
+              'div',
+              { class: 'card total' },
+              h('span', { class: 'label' }, t('period_total')),
+              h('strong', { class: carried.total >= 0 ? 'pos' : 'neg' }, saldo(carried.total)),
+              h('span', { class: 'small' }, t('carry_as_of', { amount: saldo(carried.carry), date: fullDate(carry.day) })),
+            )
+          : null,
       ),
       h('p', { class: 'hint' }, t('balance_hint', { h: num(target) })),
+      h('div', { class: 'carry-tools' }, h('button', { class: 'btn small', type: 'button', id: 'b-carry', onclick: () => void openCarryDialog() }, t(carry ? 'carry_change' : 'carry_set'))),
     ),
 
     section(
@@ -2024,6 +2073,113 @@ async function renderNerd() {
   );
 }
 
+// ------------------------------------------------------------ nerd view: balance as of a fixed day
+
+/**
+ * What the Total and its roll-forward are computed from: the days, the weekly target and the absence
+ * credits with the holiday calendar from `from` on. Null while a chosen calendar is not loaded (offline
+ * and not cached): the roll must never run on a balance that misses holidays.
+ * @param {Store} st @param {string} from the day after the fixed day
+ */
+async function balanceBasis(st, from) {
+  if (st.settings.holidays && !holidayMod) await loadHolidays().catch(() => {});
+  if (st.settings.holidays && !holidayMod) return null;
+  const now = Date.now();
+  const tz = localTz();
+  const today = st.dayOf(now, tz);
+  const days = buildDays(st.list(), now, st.dayStart, tz);
+  const weekHours = st.settings.weekHours;
+  const abs = absencesWithCalendar(st, days, today, undefined, from);
+  return { days, weekHours, credits: creditByDay(abs, weekHours), offs: offByDay(abs, weekHours) };
+}
+
+/**
+ * Move the fixed day forward by itself when it is due (store.js rollCarryIfDue: complete data only, at
+ * most one write). Quiet: the card then shows the new day; no toast.
+ * @param {Store} st
+ */
+async function maybeRollCarry(st) {
+  if (st !== state.store || !st.carry) return;
+  await st.rollCarryIfDue((from) => balanceBasis(st, from));
+}
+
+/** The dialog's amount and day. @param {{ day: string, min: number | null }} v min null: empty fields */
+function fillCarryFields(v) {
+  const neg = v.min != null && v.min < 0;
+  for (const r of $$('input[name="carry-sign"]')) /** @type {HTMLInputElement} */ (r).checked = /** @type {HTMLInputElement} */ (r).value === (neg ? '-' : '+');
+  const abs = v.min == null ? null : Math.abs(v.min);
+  input('#i-carry-h').value = abs == null ? '' : String(Math.floor(abs / 60));
+  input('#i-carry-m').value = abs == null ? '' : String(abs % 60);
+  input('#i-carry-day').value = v.day;
+}
+
+/** Set, change or remove the balance as of a fixed day (one per account, store.js isCarry). */
+function openCarryDialog() {
+  const st = state.store;
+  if (!st) return;
+  const carry = st.carry;
+  const today = st.dayOf(st.trueNow());
+  const day = input('#i-carry-day');
+  day.min = carryOldestDay(today);
+  day.max = today;
+  fillCarryFields(carry ? { day: carry.day, min: carry.min } : { day: endOfLastMonth(today), min: null });
+  $('#b-carry-del').hidden = !carry;
+  setError('e-carry', null);
+  /** @type {HTMLDialogElement} */ ($('#dlg-carry')).showModal();
+}
+
+/** A carry error as text. @param {string | null} why carryProblem() or a store error @param {Store} st */
+function carryError(why, st) {
+  if (why === 'carry_range') return t('err_carry_range', { max: CARRY_MAX_MIN / 60 });
+  if (why === 'too_old' || why === 'too_far' || why === 'bad_day') return t('err_carry_day', { from: fullDate(carryOldestDay(st.dayOf(st.trueNow()))) });
+  return t('err_generic');
+}
+
+/** A save of the carry dialog is running (a double tap must not write twice). */
+let carrySaving = false;
+
+async function onCarrySubmit(/** @type {SubmitEvent} */ ev) {
+  ev.preventDefault();
+  const st = state.store;
+  if (!st || carrySaving) return;
+  const hs = input('#i-carry-h').value.trim();
+  const ms = input('#i-carry-m').value.trim();
+  const hours = hs === '' ? 0 : Number(hs);
+  const minutes = ms === '' ? 0 : Number(ms);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || minutes < 0 || minutes > 59) return setError('e-carry', carryError('carry_range', st));
+  const neg = /** @type {HTMLInputElement | null} */ (document.querySelector('input[name="carry-sign"]:checked'))?.value === '-';
+  const total = hours * 60 + minutes;
+  const c = { day: input('#i-carry-day').value, min: neg && total ? -total : total };
+  const today = st.dayOf(st.trueNow());
+  const why = carryProblem(c, today, carryOldestDay(today));
+  if (why) return setError('e-carry', carryError(why, st));
+  carrySaving = true;
+  try {
+    await st.setCarry(c);
+    /** @type {HTMLDialogElement} */ ($('#dlg-carry')).close();
+    toast(t('carry_saved'));
+  } catch (e) {
+    setError('e-carry', carryError(/** @type {any} */ (e)?.message ?? null, st));
+  } finally {
+    carrySaving = false;
+  }
+}
+
+async function onCarryRemove() {
+  const st = state.store;
+  if (!st || carrySaving) return;
+  carrySaving = true;
+  try {
+    await st.removeCarry();
+    /** @type {HTMLDialogElement} */ ($('#dlg-carry')).close();
+    toast(t('carry_removed'));
+  } catch {
+    setError('e-carry', t('err_generic'));
+  } finally {
+    carrySaving = false;
+  }
+}
+
 // ------------------------------------------------------------ nerd view: CSV import
 
 /** Whether the import's example is unfolded (kept across redraws of the nerd view). */
@@ -2084,7 +2240,34 @@ async function importCsvFile(file) {
     : !plan.add.length
       ? [t('import_title_abs'), t('import_text_abs', counts)]
       : [t('import_title_mix'), t('import_text_mix', counts)];
-  const ok = await confirmDialog(title, text, { ok: t('import_ok') });
+  // A balance as of the day before the first imported punch: offered once, while the account has none,
+  // and only when that day is not older than the roll day (store.js carryOldestDay).
+  let carryDay = '';
+  if (plan.add.length && !st.carry) {
+    const first = plan.add.reduce((m, p) => {
+      const d = st.dayOf(p.ts, p.tz);
+      return !m || d < m ? d : m;
+    }, '');
+    const day = addDays(first, -1);
+    const today = st.dayOf(st.trueNow());
+    if (!carryProblem({ day, min: 0 }, today, carryOldestDay(today))) carryDay = day;
+  }
+  /** @type {number | null} the carry typed in the dialog (null: none) */
+  let carryMin = null;
+  const field = carryDay
+    ? {
+        label: t('import_carry', { date: fullDate(carryDay) }),
+        placeholder: '+0:00',
+        check: (/** @type {string} */ v) => {
+          if (!v.trim()) return null;
+          const min = parseSignedDur(v);
+          if (min == null) return t('err_carry_format');
+          return Math.abs(min) > CARRY_MAX_MIN ? t('err_carry_range', { max: CARRY_MAX_MIN / 60 }) : null;
+        },
+        onField: (/** @type {string} */ v) => (carryMin = v.trim() ? parseSignedDur(v) : null),
+      }
+    : undefined;
+  const ok = await confirmDialog(title, text, { ok: t('import_ok'), field });
   if (!ok) return;
   let done = 0;
   let absDone = 0;
@@ -2111,7 +2294,17 @@ async function importCsvFile(file) {
     : !plan.add.length
       ? t('import_done_abs', { a: tn('import_abs', absDone) })
       : t('import_done_mix', { p: tn('import_punches', done), a: tn('import_abs', absDone) });
-  toast(`${result}${failed ? ` ${t('import_failed', { n: failed })}` : ''}`);
+  // The carry last, as its own single record (it changes none of the punches just written).
+  let carried = '';
+  if (carryMin != null && !st.carry) {
+    try {
+      await st.setCarry({ day: carryDay, min: carryMin });
+      carried = ` ${t('carry_saved')}`;
+    } catch {
+      failed++;
+    }
+  }
+  toast(`${result}${failed ? ` ${t('import_failed', { n: failed })}` : ''}${carried}`);
 }
 
 // ------------------------------------------------------------ nerd view: period and heatmaps
@@ -3088,7 +3281,8 @@ function exportJson() {
   download(
     `${FILE_PREFIX}-${stamp()}.json`,
     'application/json',
-    JSON.stringify({ format: 'zeropunch-export', v: 3, created: new Date().toISOString(), settings: st.settings, punches, absences, days }, null, 2),
+    // carry: the carried-over balance (minutes, as of the end of `day`), null when none is set.
+    JSON.stringify({ format: 'zeropunch-export', v: 3, created: new Date().toISOString(), settings: st.settings, punches, absences, carry: st.carry ? { day: st.carry.day, min: st.carry.min } : null, days }, null, 2),
   );
 }
 
@@ -3298,6 +3492,9 @@ function bindEvents() {
     { passive: true },
   );
   onSubmit('#f-absence', onAbsenceSubmit);
+  onSubmit('#f-carry', onCarrySubmit);
+  $('#b-carry-cancel').addEventListener('click', () => /** @type {HTMLDialogElement} */ ($('#dlg-carry')).close());
+  $('#b-carry-del').addEventListener('click', () => void onCarryRemove());
   $('#b-abs-cancel').addEventListener('click', () => /** @type {HTMLDialogElement} */ ($('#dlg-absence')).close());
   $('#i-abs-from').addEventListener('input', updateAbsenceForm);
   $('#s-abs-type').addEventListener('change', updateAbsenceForm);

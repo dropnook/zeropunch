@@ -1,6 +1,6 @@
 # Zeropunch – Konzept
 
-Stand 2026-11-30 · Version 2026.11.30-3
+Stand 2026-12-01 · Version 2026.12.01
 
 ## 1. Ziel
 
@@ -112,6 +112,27 @@ Ein Punch, eine Abwesenheit oder die Einstellungen = je ein Paket. Klartext eine
   `type` ist `vacation`, `sick`, `holiday`, `comp` (Kompensation) oder `other`, `ts` ist 12:00 des Tages und dient nur der
   Aufbewahrung. `del` ist immer `true`, damit ältere Clients sie als Grabstein übergehen; gelöscht ist
   sie, wenn `gone` gesetzt ist.
+- **Saldo per Stichtag** (intern `carry`): `{ v, kind: "carry", day, min, ts, tz, del: true, gone, mod }`;
+  der Saldo per Ende von `day` (z. B. aus dem bisherigen System), `min` in ganzen Minuten mit Vorzeichen
+  (höchstens ±9999 h). Ein Paket pro Konto mit fester ID (31 Nullen und eine `1`), zwei Geräte können
+  also keine zwei anlegen; es gilt das grössere `mod` wie bei jedem Paket. Wie bei der Abwesenheit ist
+  `ts` 12:00 des Tages und dient nur der Aufbewahrung, `del` ist immer `true` (ältere Clients übergehen
+  es als Grabstein), gelöscht ist er mit `gone`. Er ändert keinen Punch, keine Abwesenheit und keine
+  Einstellung: nur die Karte «Gesamt» im Nerd-Modus rechnet Stand + Saldo ab dem Folgetag bis heute,
+  und zwar streng: jeder Werktag ab dem Folgetag zählt sein Soll, auch ohne Punch (Woche, Monat und
+  12 Monate beginnen wie bisher beim ersten Tag mit Daten). So ist die Rechnung additiv:
+  Stand(D) + Saldo(D+1 … D') = Stand(D'). Diagramme, Statistik und CSV-Export bleiben ohne ihn, der
+  JSON-Export nennt ihn. Der Server sieht ein gewöhnliches Paket.
+- **Stichtag rückt selbst vor:** Stichtag T = letzter Tag des Monats zehn Monate vor dem laufenden
+  (Dezember 2026 → 28.02.2026, Januar 2027 → 31.03.2026). Ist der Stichtag älter als T, schreibt die
+  App Stichtag T mit Stand = «Gesamt» per T (auf Minuten gerundet), genau ein Paket, ohne Meldung. Nur
+  mit vollständigen Daten: erster Abgleich der Sitzung durch, Ausgangskorb leer, nichts abgelehnt, Uhr
+  gegen den Server geprüft, Feiertagskalender geladen; sonst beim nächsten Abgleich. T ist zugleich der
+  älteste wählbare Stichtag (auch beim Import), ein neuer Stand rückt also nie sofort vor. T ist
+  höchstens etwa 306 Tage alt; mit 61 Tagen ohne Nutzung (danach ist das Konto gelöscht) bleibt das
+  unter 396 Tagen: der Stand und alle Tage, die das nächste Vorrücken braucht, sind immer noch da.
+  Zwei Geräte rechnen mit denselben Daten dasselbe; ein Gerät, das den vorgerückten Stand schon hat,
+  rückt nicht noch einmal vor.
 - **Einstellungen:** ein Paket mit fester ID (lauter Nullen), z. B. Wochensoll, Tageswechsel,
   NFC/RFID-Punch ohne Rückfrage, Badge-Erinnerung, Feiertagskalender, Pausenregel, Farbe.
 

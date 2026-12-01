@@ -399,6 +399,91 @@ export function balance(days, weekHours, periodStart, today, credits = new Map()
 }
 
 /**
+ * The balance of exactly the days `from` … `to` (both included): worked + credit − target, the target
+ * counted on every working day of the range whether or not it holds a punch. Unlike balance() there is
+ * no «first day with data»: that makes it additive, strictBalance(a, c) = strictBalance(a, b) +
+ * strictBalance(b + 1, c), which the «Total» and its roll-forward need. Only they use it; the week,
+ * month and 12-month cards keep balance().
+ * @param {Day[]} days @param {number} weekHours @param {string} from @param {string} to
+ * @param {Map<string, number>} [credits] @param {Map<string, number>} [offs]
+ */
+export function strictBalance(days, weekHours, from, to, credits = new Map(), offs = new Map()) {
+  if (from > to) return { worked: 0, credit: 0, off: 0, target: 0, diff: 0, from };
+  const worked = days.filter((d) => d.day >= from && d.day <= to).reduce((s, d) => s + d.sum, 0);
+  let credit = 0;
+  for (const [k, ms] of credits) if (k >= from && k <= to) credit += ms;
+  let off = 0;
+  for (const [k, ms] of offs) if (k >= from && k <= to) off += Math.min(ms, credits.get(k) || 0);
+  // Whole milliseconds: 42 / 5 h is not exact in binary, and the sums must add up exactly across cuts.
+  const target = Math.round(workdays(from, to) * (weekHours / 5) * HOUR);
+  credit = Math.round(credit);
+  off = Math.round(off);
+  return { worked, credit, off, target, diff: worked + credit - target, from };
+}
+
+/**
+ * «Total» with a balance as of a fixed day (store.js isCarry): the carry plus strictBalance() from the
+ * day after the carry's day up to and including `to` (same credits and holidays as the cards). Times up
+ * to and including the fixed day do not count. Nothing else includes the carry.
+ * @param {{ day: string, min: number }} carry @param {Day[]} days @param {number} weekHours @param {string} to
+ * @param {Map<string, number>} [credits] @param {Map<string, number>} [offs]
+ * @returns {ReturnType<typeof strictBalance> & { carry: number, total: number }} carry and total in ms
+ */
+export function carryTotal(carry, days, weekHours, to, credits = new Map(), offs = new Map()) {
+  const b = strictBalance(days, weekHours, addDays(carry.day, 1), to, credits, offs);
+  const c = carry.min * MIN;
+  return { ...b, carry: c, total: c + b.diff };
+}
+
+/**
+ * A signed amount typed as «+12:30», «-4:05», «−4:05», «12:30» or «12» (hours) → whole minutes; null if
+ * it is not one of these (minutes 00–59, at most 4 digits of hours). The caller checks the range.
+ * @param {string} s
+ */
+export function parseSignedDur(s) {
+  const m = /^([+\-−–]?)\s*(\d{1,4})(?::([0-5]\d))?$/.exec(String(s).trim());
+  if (!m) return null;
+  const min = Number(m[2]) * 60 + Number(m[3] || 0);
+  return m[1] && m[1] !== '+' && min ? -min : min;
+}
+
+/** Last day of the month before `today`'s. @param {string} today */
+export function endOfLastMonth(today) {
+  return addDays(`${today.slice(0, 7)}-01`, -1);
+}
+
+/** Months between the current month and the month of the roll day (carryRollDay). */
+export const CARRY_ROLL_MONTHS = 10;
+
+/**
+ * The fixed day a balance as of a date is moved to by itself: the last day of the month ten months
+ * before `today`'s (any day in December 2026 → 2026-02-28, January 2027 → 2026-03-31). It is also the
+ * oldest day one may set. It is never older than about 306 days; with the 61 days an unused account
+ * lives that stays below the 396 days a record is kept, so the carry and every day the next roll needs
+ * are still there (carry.test.js checks every day of two years).
+ * @param {string} today logical day
+ */
+export function carryRollDay(today) {
+  return addDays(addMonths(`${today.slice(0, 7)}-01`, -(CARRY_ROLL_MONTHS - 1)), -1);
+}
+
+/**
+ * The automatic roll-forward (pure): when the carry's day lies before carryRollDay(today), the carry
+ * that says the same as of that day: its Total on that day, in whole minutes; else null. Because the
+ * Total is additive, the Total of every later day stays the same (up to the rounding to a minute).
+ * `days`, `credits` and `offs` must cover the days after the carry's day up to the roll day.
+ * @param {{ day: string, min: number }} carry @param {Day[]} days @param {{ weekHours: number }} settings
+ * @param {string} today @param {Map<string, number>} [credits] @param {Map<string, number>} [offs]
+ * @returns {{ day: string, min: number } | null}
+ */
+export function rollCarry(carry, days, settings, today, credits = new Map(), offs = new Map()) {
+  const day = carryRollDay(today);
+  if (!(carry.day < day)) return null;
+  const min = Math.round(carryTotal(carry, days, Number(settings.weekHours) || 0, day, credits, offs).total / MIN);
+  return { day, min: min === 0 ? 0 : min }; // never -0
+}
+
+/**
  * Weekly totals of the last n weeks (oldest first), empty weeks included; `credit` = the absence
  * credit of the week up to and including today.
  * @param {Day[]} days @param {string} today @param {number} n @param {Map<string, number>} [credits] day → ms

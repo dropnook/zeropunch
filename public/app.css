@@ -766,6 +766,14 @@ dialog h2 { margin-top: 0; }
   letter-spacing: -0.02em;
 }
 .card .small { color: var(--muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+/* «Total» with a balance as of a date: a fourth card would not fit beside the three at 390 px, so it takes the
+   whole row under them, the carry it starts from on the right. */
+.card.total { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.card.total .small { flex: 1 1 12em; text-align: right; }
+.carry-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* The carry dialog: hours and minutes side by side, each under its label. */
+.carry-amount { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 10px; align-items: end; }
+.carry-amount label { font-weight: 600; font-size: 0.95rem; }
 .pos { color: var(--pos); }
 .neg { color: var(--neg); }
 

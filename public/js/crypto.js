@@ -56,6 +56,13 @@ export function newId() {
 /** Fixed id of the settings record. */
 export const SETTINGS_ID = '0'.repeat(32);
 
+/**
+ * Fixed id of the carried-over balance (store.js isCarry): one per account, so two devices can never
+ * write two; the later write wins like any record. To the server an ordinary record id (its write
+ * budget, its retention); only SETTINGS_ID is special there.
+ */
+export const CARRY_ID = `${'0'.repeat(31)}1`;
+
 // ------------------------------------------------------------ keys
 
 /** @param {unknown} u */

@@ -3,9 +3,9 @@
 
 import * as realDb from './db.js';
 import * as realApi from './api.js';
-import { encryptRecord, decryptRecord, newId, SETTINGS_ID, jsonSize, PLAINTEXT_SIZE } from './crypto.js';
+import { encryptRecord, decryptRecord, newId, SETTINGS_ID, CARRY_ID, jsonSize, PLAINTEXT_SIZE } from './crypto.js';
 import { mergeDecision, nextMod } from './merge.js';
-import { dayKey, logicalDay, addDays, parseDay, zonedToEpoch, isDayKey, absenceType, absenceRoom, absenceHalves, DEFAULT_TZ } from './time.js';
+import { dayKey, logicalDay, addDays, parseDay, zonedToEpoch, isDayKey, absenceType, absenceRoom, absenceHalves, DEFAULT_TZ, carryRollDay, rollCarry } from './time.js';
 
 /**
  * dayStart: minutes after local midnight at which the day changes (0 = midnight; night shifts e.g. 240).
@@ -166,6 +166,39 @@ export const RETENTION_MONTHS = Math.round((RETENTION_DAYS * 12) / 365.25);
  */
 export const isAbsence = (e) => !!e && e.kind === 'absence';
 
+/**
+ * The balance as of a fixed day («Saldo per Stichtag»; internally «carry»): the balance as of the end of
+ * `day` (e.g. from an earlier system), one record per account under the fixed id CARRY_ID (crypto.js).
+ * The app moves the day forward by itself (Store.rollCarryIfDue, time.js rollCarry). Plaintext:
+ *   { v, kind: 'carry', day, min, ts, tz, del: true, gone, mod }
+ * `min` is the amount in whole minutes (negative: under target). Like an absence, `ts` is noon of `day`
+ * in `tz` and serves the retention only, and `del` is always true: a client that does not know the kind
+ * sees a tombstone it never shows, counts, pairs or rewrites. `gone` removes the carry itself.
+ * It changes no punch, absence or setting; only the nerd view's «Total» adds it (time.js carryTotal).
+ * @param {any} e
+ */
+export const isCarry = (e) => !!e && e.kind === 'carry';
+/** Largest carry, either sign: 9999 hours in minutes. */
+export const CARRY_MAX_MIN = 9999 * 60;
+/**
+ * Oldest day a carry may be set on: the roll day (time.js carryRollDay), so a carry just set is never
+ * moved at once. @param {string} today logical day
+ */
+export const carryOldestDay = (today) => carryRollDay(today);
+
+/**
+ * Why a carry cannot be stored, or null: `bad_day`, `carry_range` (|min| > CARRY_MAX_MIN or not whole
+ * minutes), `too_far` (after today), `too_old` (before carryOldestDay).
+ * @param {{ day: unknown, min: unknown }} c @param {string} today logical day @param {string} oldest carryOldestDay()
+ */
+export function carryProblem(c, today, oldest) {
+  if (!isDayKey(c.day)) return 'bad_day';
+  if (!Number.isInteger(c.min) || Math.abs(/** @type {number} */ (c.min)) > CARRY_MAX_MIN) return 'carry_range';
+  if (/** @type {string} */ (c.day) > today) return 'too_far';
+  if (/** @type {string} */ (c.day) < oldest) return 'too_old';
+  return null;
+}
+
 /** Punches per logical day in the app (an absence on that day takes one of these places, see write()). The server accepts up to 50 record writes per account and UTC day,
  * so back-entries and edits for several past days still fit into one sitting. */
 export const MAX_PER_DAY = 12;
@@ -225,7 +258,7 @@ export function csvCell(v) {
  */
 export function isExpired(e, now, tz, dayStart = 0) {
   if (!Number.isFinite(e.ts)) return true;
-  const day = isAbsence(e) ? dayKey(e.ts, tz) : logicalDay(e.ts, tz, dayStart);
+  const day = isAbsence(e) || isCarry(e) ? dayKey(e.ts, tz) : logicalDay(e.ts, tz, dayStart);
   return day < oldestDay(now, tz);
 }
 
@@ -503,9 +536,77 @@ export class Store extends EventTarget {
   }
 
 
-  /** All live punches (no tombstones, no absences). */
+  /** All live punches (no tombstones, no absences, no carry: those two are always `del`). */
   list() {
-    return [...this.entries.values()].filter((e) => !e.del && !isAbsence(e));
+    return [...this.entries.values()].filter((e) => !e.del && !isAbsence(e) && !isCarry(e));
+  }
+
+  /**
+   * The carried-over balance, or null: the record under CARRY_ID if it is a carry, not removed and
+   * readable (a valid day, whole minutes within CARRY_MAX_MIN). @returns {null | { day: string, min: number, mod?: number }}
+   */
+  get carry() {
+    const e = this.entries.get(CARRY_ID);
+    if (!isCarry(e) || e.gone || !isDayKey(e.day) || !Number.isInteger(e.min) || Math.abs(e.min) > CARRY_MAX_MIN) return null;
+    return e;
+  }
+
+  /**
+   * Set (or change) the carry: the balance as of the end of `day`, in whole minutes. Writes exactly one
+   * record, its own (CARRY_ID). @param {{ day: string, min: number }} c @returns {Promise<any>} as stored
+   */
+  async setCarry(c) {
+    const tz = this.tz();
+    if (!isDayKey(c.day)) throw new Error('bad_day');
+    const { y, m, d } = parseDay(c.day);
+    const entry = { kind: 'carry', day: c.day, min: c.min, ts: zonedToEpoch(y, m, d, 12, 0, tz), tz, del: true, gone: false };
+    await this.write(CARRY_ID, entry);
+    return entry;
+  }
+
+  /**
+   * The automatic roll-forward of the carry (time.js rollCarry), at most one write, only when the
+   * data it needs is complete: the session's first pull went through (`pulled`), no sync is running,
+   * nothing waits to be sent or was refused, the clock was checked against the server (`timeOk`), and
+   * a valid carry exists. `basis(from)` supplies the days, the weekly target and the absence credits
+   * with the holiday calendar from `from` on; it returns null while the calendar is not loaded. When
+   * anything is missing nothing happens; the app asks again after the next sync or redraw.
+   * @param {(from: string) => Promise<null | { days: any[], weekHours: number, credits: Map<string, number>, offs: Map<string, number> }>} basis
+   * @returns {Promise<null | { day: string, min: number }>} the carry written, or null
+   */
+  async rollCarryIfDue(basis) {
+    if (this.#rolling) return null;
+    this.#rolling = true;
+    try {
+      const ready = () => this.pulled && !this.syncing && !this.stale && this.outbox === 0 && this.rejected === 0 && this.timeOk;
+      if (!ready()) return null;
+      const carry = this.carry;
+      if (!carry) return null;
+      const today = this.dayOf(this.trueNow());
+      if (!(carry.day < carryRollDay(today))) return null;
+      const b = await basis(addDays(carry.day, 1));
+      // Checked again: a sync or a write may have come in while the basis was built.
+      if (!b || !ready() || this.carry !== carry) return null;
+      const next = rollCarry(carry, b.days, { weekHours: b.weekHours }, today, b.credits, b.offs);
+      if (!next || carryProblem(next, today, carryOldestDay(today))) return null;
+      await this.setCarry(next);
+      return next;
+    } catch {
+      return null;
+    } finally {
+      this.#rolling = false;
+    }
+  }
+
+  /** A roll-forward is running (rollCarryIfDue). */
+  #rolling = false;
+
+  /** Remove the carry (its own tombstone `gone`; the amount is cleared). Nothing else is touched. */
+  async removeCarry() {
+    const e = this.entries.get(CARRY_ID);
+    if (!isCarry(e) || e.gone) return;
+    const { id: _drop, ...rest } = e;
+    await this.write(CARRY_ID, { ...rest, min: 0, gone: true });
   }
 
   /** All live absences (not deleted), oldest day first; one day's by id, so every device lists them alike. */
@@ -560,7 +661,17 @@ export class Store extends EventTarget {
     const isSettings = id === SETTINGS_ID;
     const prev = isSettings ? this.settings : this.entries.get(id);
     const { id: _drop, ...plain } = obj;
-    if (!isSettings && isAbsence(plain)) {
+    if (!isSettings && (id === CARRY_ID || isCarry(plain))) {
+      // The carry: only under its fixed id, and that id holds nothing else.
+      if (id !== CARRY_ID || !isCarry(plain)) throw new Error('bad_id');
+      plain.del = true; // always: older clients must see a tombstone
+      if (!plain.gone) {
+        const today = this.dayOf(this.trueNow());
+        const why = carryProblem(plain, today, carryOldestDay(today));
+        if (why) throw new Error(why);
+      }
+      if (!isDayKey(plain.day) || !Number.isFinite(plain.ts)) throw new Error('bad_day');
+    } else if (!isSettings && isAbsence(plain)) {
       if (!isDayKey(plain.day)) throw new Error('bad_day');
       plain.del = true; // always: older clients must see a tombstone
       if (isExpired(plain, this.trueNow(), this.tz())) throw new Error('too_old');
@@ -684,7 +795,8 @@ export class Store extends EventTarget {
   async remove(id) {
     const e = this.entries.get(id);
     if (!e) return;
-    if (isAbsence(e)) await this.write(id, { ...e, gone: true, note: '' });
+    if (isCarry(e)) await this.removeCarry();
+    else if (isAbsence(e)) await this.write(id, { ...e, gone: true, note: '' });
     else await this.write(id, { ...e, del: true, note: '' });
   }
 
